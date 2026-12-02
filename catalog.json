@@ -1,0 +1,62 @@
+[
+  {
+    "name": "AI Addendum",
+    "description": "Supplements an existing agreement with terms for using AI services, including the handling of inputs and outputs.",
+    "filename": "AI-Addendum.md"
+  },
+  {
+    "name": "Business Associate Agreement",
+    "description": "Sets out how a provider may use, disclose and safeguard protected health information (PHI) on a customer's behalf.",
+    "filename": "BAA.md"
+  },
+  {
+    "name": "Cloud Service Agreement",
+    "description": "Standard terms for selling and buying cloud software and SaaS products.",
+    "filename": "CSA.md"
+  },
+  {
+    "name": "Design Partner Agreement",
+    "description": "Gives a partner early access to a product in exchange for feedback that helps the provider develop it.",
+    "filename": "design-partner-agreement.md"
+  },
+  {
+    "name": "Data Processing Agreement",
+    "description": "Governs how a provider processes personal data on a customer's behalf, as a processor or subprocessor.",
+    "filename": "DPA.md"
+  },
+  {
+    "name": "Mutual Non-Disclosure Agreement",
+    "description": "Standard terms under which two parties protect confidential information they share with each other.",
+    "filename": "Mutual-NDA.md"
+  },
+  {
+    "name": "Mutual Non-Disclosure Agreement Cover Page",
+    "description": "Cover page for the Mutual NDA, capturing the purpose, term, governing law, modifications and signatures.",
+    "filename": "Mutual-NDA-coverpage.md"
+  },
+  {
+    "name": "Partnership Agreement",
+    "description": "Terms for two parties cooperating as business partners, with obligations set out on a cover page.",
+    "filename": "Partnership-Agreement.md"
+  },
+  {
+    "name": "Pilot Agreement",
+    "description": "Lets a customer access and evaluate a product during a limited pilot period.",
+    "filename": "Pilot-Agreement.md"
+  },
+  {
+    "name": "Professional Services Agreement",
+    "description": "Terms for a provider delivering professional services to a customer under statements of work (SOWs).",
+    "filename": "psa.md"
+  },
+  {
+    "name": "Service Level Agreement",
+    "description": "Sets service commitments such as uptime targets, for use with the Cloud Service Agreement.",
+    "filename": "sla.md"
+  },
+  {
+    "name": "Software License Agreement",
+    "description": "Licenses software for a customer to install and use on systems it owns or controls.",
+    "filename": "Software-License-Agreement.md"
+  }
+]

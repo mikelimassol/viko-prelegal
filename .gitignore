@@ -1,0 +1,98 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+/dist/
+/backend/dist/
+pip-log.txt
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python testing, linting and type checking
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.npm/
+.pnpm-store/
+*.tsbuildinfo
+.eslintcache
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+.vercel/
+.turbo/
+
+# Frontend testing
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Local databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Logs and temporary files
+logs/
+*.log
+*.pid
+tmp/
+.cache/
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+*.swp
+*.swo
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

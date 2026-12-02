@@ -1,0 +1,24 @@
+The legal agreement templates in this directory are by Common Paper
+(https://commonpaper.com) and are licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0):
+
+    https://creativecommons.org/licenses/by/4.0/
+    https://creativecommons.org/licenses/by/4.0/legalcode
+
+Everything in this directory is under CC BY 4.0, not under the MIT License
+that covers the rest of this repository. If you share or adapt these files,
+you must credit Common Paper, link to the license, and indicate any changes.
+
+The files are unmodified copies, retrieved on 2026-12-02 from:
+
+    https://github.com/CommonPaper/AI-Addendum (commit 6d9b044)
+    https://github.com/CommonPaper/BAA (commit 5f1fd99)
+    https://github.com/CommonPaper/CSA (commit 3efceb0)
+    https://github.com/CommonPaper/DPA (commit 9f1c40d)
+    https://github.com/CommonPaper/Design-Partner-Agreement (commit ab676a7)
+    https://github.com/CommonPaper/Mutual-NDA (commit 2a3068b)
+    https://github.com/CommonPaper/PSA (commit 3fb650a)
+    https://github.com/CommonPaper/Partnership-Agreement (commit 6edeb5a)
+    https://github.com/CommonPaper/Pilot-Agreement (commit 5e7cdd4)
+    https://github.com/CommonPaper/SLA (commit 5b0e633)
+    https://github.com/CommonPaper/Software-License-Agreement (commit 8ea7de3)

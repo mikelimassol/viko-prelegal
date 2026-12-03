@@ -16,7 +16,7 @@ Copy `.env.example` to `.env` and set the PostgreSQL credentials, then:
 | Linux | `scripts/start-linux.sh` | `scripts/stop-linux.sh` |
 | Windows | `scripts/start-windows.ps1` | `scripts/stop-windows.ps1` |
 
-Open <http://localhost:8001>. Database migrations run when the app starts. Stopping keeps
+Open <http://localhost:8000>. Database migrations run when the app starts. Stopping keeps
 the data in the `prelegal_pgdata` volume; `docker compose down --volumes` deletes it.
 
 ## Develop

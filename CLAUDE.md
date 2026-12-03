@@ -54,7 +54,7 @@ scripts/stop-linux.sh
 scripts/start-windows.ps1
 scripts/stop-windows.ps1
 ```
-Backend available at http://localhost:8001
+Backend available at http://localhost:8000
 
 ## Color Scheme
 - Accent Yellow: `#ecad0a`

@@ -1,40 +1,45 @@
 # viko-prelegal
 
-A web application with a Python backend and a Next.js frontend.
+Prelegal drafts legal agreements from the templates in [`templates/`](templates). A FastAPI
+backend serves the API and a statically exported Next.js frontend, backed by PostgreSQL.
 
-> **Status:** prototype. The frontend creates a Mutual NDA; there is no backend yet.
+> **Status:** V1 foundation. Sign-in is a placeholder that accepts any email and password,
+> and the platform offers the Mutual NDA creator.
 
-## Planned stack
+## Run with Docker
 
-- **Backend:** Python, [FastAPI](https://fastapi.tiangolo.com/)
-- **Frontend:** [Next.js](https://nextjs.org/)
+Copy `.env.example` to `.env` and set the PostgreSQL credentials, then:
 
-## Getting started
+| | Start | Stop |
+| --- | --- | --- |
+| Mac | `scripts/start-mac.sh` | `scripts/stop-mac.sh` |
+| Linux | `scripts/start-linux.sh` | `scripts/stop-linux.sh` |
+| Windows | `scripts/start-windows.ps1` | `scripts/stop-windows.ps1` |
 
-```bash
-git clone git@github.com:mikelimassol/viko-prelegal.git
-cd viko-prelegal
-```
+Open <http://localhost:8000>. Database migrations run when the app starts. Stopping keeps
+the data in the `prelegal_pgdata` volume; `docker compose down --volumes` deletes it.
 
-Run the frontend:
+## Develop
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Backend (`backend/`, Python 3.14 with [uv](https://docs.astral.sh/uv/)):
 
-Then open <http://localhost:3000>. Fill in the form, and the Mutual NDA updates as you
-type; **Download PDF** saves the completed document. Answers stay in the browser.
+| Command | Purpose |
+| --- | --- |
+| `uv run pytest` | All tests; integration tests start PostgreSQL in Docker |
+| `uv run pytest -m "not integration"` | Unit and API tests only, no Docker |
+| `uv run ruff check .` / `uv run mypy` | Lint and type-check |
+| `uv run alembic revision --autogenerate -m "..."` | New migration (needs `DATABASE_URL`) |
+
+Frontend (`frontend/`):
 
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the tests |
 | `npm run lint` | Run ESLint |
-| `npm run build` | Build for production |
+| `npm run build` | Export static files to `out/` |
 
-The NDA wording is read from [`templates/`](templates) when the app is built, so build
-from a full checkout of this repository.
+The NDA wording is read from `templates/` when the frontend is built, so build from a full
+checkout of this repository.
 
 ## License
 

@@ -14,8 +14,8 @@ const serif = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Mutual NDA creator",
-  description: "Fill in a Mutual Non-Disclosure Agreement and download it as a PDF.",
+  title: "Prelegal",
+  description: "Draft legal agreements from standard templates.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

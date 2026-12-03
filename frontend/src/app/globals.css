@@ -14,6 +14,13 @@
   --color-pen: #1d3fb8;
   --color-highlighter: #ffe66b;
   --color-error: #b3201b;
+
+  /* Brand palette (CLAUDE.md) */
+  --color-brand-yellow: #ecad0a;
+  --color-brand-blue: #209dd7;
+  --color-brand-purple: #753991;
+  --color-brand-navy: #032147;
+  --color-brand-gray: #888888;
 }
 
 :root {

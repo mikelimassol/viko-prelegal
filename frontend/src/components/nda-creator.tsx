@@ -52,7 +52,7 @@ export function NdaCreator({ template }: { template: MndaTemplate }) {
   }
 
   return (
-    <main className="lg:grid lg:h-dvh lg:grid-cols-[minmax(24rem,30rem)_1fr]">
+    <main className="lg:grid lg:h-full lg:grid-cols-[minmax(24rem,30rem)_1fr]">
       <form noValidate onSubmit={download} className="flex flex-col lg:min-h-0">
         <div className="px-6 py-10 sm:px-10 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <h1 className="text-3xl leading-tight font-semibold text-balance">Create a Mutual NDA</h1>

@@ -8,7 +8,7 @@ The available documents are covered in the catalog.json file in the project root
 
 @catalog.json
 
-The current implementation supports all 11 document types via AI chat with full user authentication and document persistence.
+The finished V1 will support all 11 document types via AI chat with full user authentication and document persistence. See [Implementation status](#implementation-status) for what is built so far.
 
 ## Development process
 
@@ -17,6 +17,7 @@ When instructed to build a feature:
 2. Develop the feature - do not skip any step from the feature-dev 7 step process
 3. Thoroughly test the feature with unit tests and integration tests and fix any issues
 4. Submit a PR using your github tools
+5. Update this file: move the ticket's row in [Implementation status](#implementation-status), summarise what was built, and add any decisions or gotchas from the conversation to [Decisions and local setup](#decisions-and-local-setup)
 
 ## AI design
 
@@ -62,3 +63,45 @@ Backend available at http://localhost:8000
 - Purple Secondary: `#753991` (submit buttons)
 - Dark Navy: `#032147` (headings)
 - Gray Text: `#888888`
+
+## Keeping this file up to date
+
+This file is the source of truth for project progress. Update it yourself, without being asked, whenever:
+- a Jira ticket is started, opened as a PR, or merged (re-read the VIKO project in Jira first, since tickets may have been added or changed)
+- a decision is made in conversation that changes how the project is built or run (models, ports, env variables, tooling)
+- you hit a setup problem and find the fix, so the next session does not repeat it
+
+Keep entries short and factual, include the ticket key and PR number, and remove anything that is no longer true.
+
+## Implementation status
+
+Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the tickets in this order:
+
+| Ticket | Goal | Status |
+| --- | --- | --- |
+| VIKO-1 | Curate Common Paper templates into `templates/` and `catalog.json` | Done, PR #3 merged |
+| VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
+| VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Built, PR #5 open (Jira still To Do) |
+| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | To do |
+| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | To do |
+| VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
+
+### Built so far
+
+- **VIKO-1:** 12 Common Paper markdown templates in `templates/` (11 document types; the Mutual NDA is split into a cover page and standard terms), a CC BY 4.0 `LICENSE.txt`, and `catalog.json` listing name, description and filename for each.
+- **VIKO-2:** Mutual NDA creator in the frontend: the user fills in a form, sees the NDA with the fields filled in, and downloads it.
+- **VIKO-4** (branch `feature/viko-4-v1-foundation`):
+  - FastAPI backend (uv, Python 3.14) serving the statically exported Next.js frontend, with `/api/health` and JSON 404s for unknown API paths.
+  - PostgreSQL 17 via SQLAlchemy 2.x; Alembic runs `upgrade head` in the container entrypoint. The first migration creates the `users` table.
+  - docker compose with a healthchecked `db` service and the `prelegal_pgdata` volume; start/stop scripts for Mac, Linux and Windows.
+  - Placeholder sign-in: `/login` accepts any email and password, keeps the email in sessionStorage, and gates `/platform`, which hosts the Mutual NDA creator.
+  - Backend unit, API and testcontainers integration tests; vitest tests for the session, login, gate and header.
+- **Project configuration:** `.claude/` holds the openai and alembic-migrations skills, the database and Python API rules, and the python-api-developer / python-api-reviewer agents.
+
+## Decisions and local setup
+
+- **LLM provider:** switched from OpenRouter + Cerebras (`gpt-oss-120b`) to OpenAI directly, because only an OpenAI key is available and OpenAI's API cannot route to Cerebras. The model is `gpt-6-luna`: about 7-9x cheaper than `gpt-5.4-mini`, and it extracted NDA fields correctly with Structured Outputs in a smoke test. If quality is poor in real chats, compare against `gpt-5.4-mini` before changing.
+- **`.env`** (git-ignored; `.env.example` is the template) needs `OPENAI_API_KEY`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. The password goes into a URL, so avoid `@ : / % # ?`. Postgres only reads these when the volume is first created; to change the password, remove the `viko-prelegal_prelegal_pgdata` volume.
+- **Port 8000:** the app is published on `127.0.0.1:8000`. Another local project (`pm-app-1`) also uses 8000; stop it (`docker stop pm-app-1`) before `scripts/start-mac.sh`. Moving Prelegal to 8001 was tried and reverted.
+- **pgAdmin:** a local, uncommitted `compose.override.yaml` (excluded via `.git/info/exclude`) publishes the database on `127.0.0.1:5433`, because 5432 is used by other databases on this machine. Connect with host `127.0.0.1`, port `5433`, and the `.env` user, password and database.
+- **Commits:** stage only the files for the change at hand; leave unrelated working-tree edits uncommitted and point them out.

@@ -7,4 +7,4 @@ if [ ! -f "$repo_root/.env" ]; then
   exit 1
 fi
 docker compose --project-directory "$repo_root" up --build --detach --wait
-echo "Prelegal is running at http://localhost:8000"
+echo "Prelegal is running at http://localhost:8001"

@@ -7,4 +7,4 @@ if (-not (Test-Path (Join-Path $repoRoot '.env'))) {
 }
 docker compose --project-directory $repoRoot up --build --detach --wait
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Write-Host 'Prelegal is running at http://localhost:8000'
+Write-Host 'Prelegal is running at http://localhost:8001'

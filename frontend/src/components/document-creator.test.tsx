@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { loadDocuments } from "@/lib/documents/load";
 import { DocumentCreator } from "./document-creator";
+import { stubApi } from "./test-api";
 
 const renderDocumentPdf = vi.hoisted(() => vi.fn());
 vi.mock("./document-pdf", () => ({ renderDocumentPdf }));
@@ -44,17 +45,41 @@ function setup() {
   return userEvent.setup();
 }
 
-/** Answers each chat request in turn and records what was sent. */
-function stubChat(...responses: Response[]) {
+/** Requests to save drafts, in the order they were made. */
+let saves: { key: string; body: Record<string, unknown> }[];
+
+/** A chat answer, or a function that gives one when the request is made. */
+type Reply = Response | (() => Response | Promise<Response>);
+
+/**
+ * Answers each chat request in turn and records what was sent. Creating and saving
+ * draft 7 succeed, and are recorded in `saves`.
+ */
+function stubChat(...replies: Reply[]) {
   const requests: Request[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
+  const draft = (key: string, status: number) => (init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    saves.push({ key, body });
+    return Response.json({ id: 7, answers: {}, messages: [], createdOn: "2026-12-04", updatedAt: "", ...body }, { status });
+  };
+  saves = [];
+  stubApi({
+    "POST /api/chat": (init) => {
       requests.push(JSON.parse(String(init.body)));
-      return responses.shift() ?? turn("OK");
-    }),
-  );
+      const reply = replies.shift() ?? turn("OK");
+      return typeof reply === "function" ? reply() : reply;
+    },
+    "POST /api/documents": draft("POST /api/documents", 201),
+    "PATCH /api/documents/7": draft("PATCH /api/documents/7", 200),
+  });
   return requests;
+}
+
+/** A chat reply that waits until the test calls `answer`. */
+function pending() {
+  let answer: (response: Response) => void = () => {};
+  const reply = () => new Promise<Response>((resolve) => (answer = resolve));
+  return { reply, answer: (response: Response) => answer(response) };
 }
 
 async function chooseInForm(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -161,8 +186,8 @@ test("carries shared details over when the assistant switches document", async (
 });
 
 test("keeps a document picked in the form while the assistant was answering", async () => {
-  let answer: (response: Response) => void = () => {};
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+  const { reply, answer } = pending();
+  stubChat(reply);
   const user = setup();
   await user.type(screen.getByLabelText("Message"), "Something for a pilot{Enter}");
 
@@ -256,12 +281,12 @@ test("points to the field the assistant asked about until it is answered", async
   await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
   await screen.findByText("Which state's law governs it?");
   const asked = (field: string) => preview().getByText(/.+/, { selector: `[data-field="${field}"]` });
-  expect(asked("governingLaw").className).toContain("outline-pen");
+  expect(asked("governingLaw").className).toContain("outline-brand-blue");
 
   await user.type(screen.getByLabelText("Message"), "Delaware{Enter}");
   await screen.findByText("Which courts?");
-  expect(asked("governingLaw").className).not.toContain("outline-pen");
-  expect(asked("jurisdiction").className).toContain("outline-pen");
+  expect(asked("governingLaw").className).not.toContain("outline-brand-blue");
+  expect(asked("jurisdiction").className).toContain("outline-brand-blue");
 });
 
 test("opening the form focuses the field the assistant asked about", async () => {
@@ -333,19 +358,18 @@ test("outlines an answer only while its field has focus", async () => {
   await chooseInForm(user, "Mutual Non-Disclosure Agreement");
   await user.type(screen.getByLabelText("Governing Law"), "Delaware");
   const answer = preview().getByText("Delaware");
-  expect(answer.className).toContain("outline-pen");
+  expect(answer.className).toContain("outline-brand-blue");
   await user.tab();
-  expect(answer.className).not.toContain("outline-pen");
-  expect(preview().getByText("Jurisdiction", { selector: "[data-field]" }).className).toContain("outline-pen");
+  expect(answer.className).not.toContain("outline-brand-blue");
+  expect(preview().getByText("Jurisdiction", { selector: "[data-field]" }).className).toContain("outline-brand-blue");
 });
 
 test("keeps a form edit made while the assistant was answering", async () => {
-  let answer: (response: Response) => void = () => {};
-  stubChat(turn("Who are the parties?"));
+  const { reply, answer } = pending();
+  stubChat(turn("Who are the parties?"), reply);
   const user = setup();
   await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
   await screen.findByText("Who are the parties?");
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
   await user.type(screen.getByLabelText("Message"), "Delaware law, Acme Inc{Enter}");
 
   await user.click(screen.getByRole("button", { name: "form" }));
@@ -360,8 +384,8 @@ test("keeps a form edit made while the assistant was answering", async () => {
 });
 
 test("shows that the assistant is typing and blocks sending meanwhile", async () => {
-  let answer: (response: Response) => void = () => {};
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+  const { reply, answer } = pending();
+  stubChat(reply);
   const user = setup();
   await user.type(screen.getByLabelText("Message"), "Hello{Enter}");
 
@@ -401,7 +425,7 @@ test("sends the user to the form when the assistant is not set up", async () => 
 });
 
 test("says so when the assistant cannot be reached", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
+  stubChat(() => Promise.reject(new TypeError("offline")));
   const user = setup();
   await user.type(screen.getByLabelText("Message"), "Hello{Enter}");
   expect((await screen.findByRole("alert")).textContent).toContain("could not be reached");
@@ -413,4 +437,60 @@ test("Shift+Enter starts a new line instead of sending", async () => {
   await user.type(screen.getByLabelText("Message"), "Line one{Shift>}{Enter}{/Shift}Line two");
   expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Line one\nLine two");
   expect(requests).toEqual([]);
+});
+
+test("shows the legal-review disclaimer on the document", async () => {
+  const user = setup();
+  await chooseInForm(user, "Mutual Non-Disclosure Agreement");
+  expect(preview().getByRole("complementary", { name: "Legal notice" }).textContent).toMatch(
+    /^Draft, subject to legal review\./,
+  );
+});
+
+test("starts a saved draft when a document is chosen, then saves changes", async () => {
+  stubChat();
+  const created = vi.fn();
+  render(<DocumentCreator documents={documents} terms={terms} onCreated={created} />);
+  const user = userEvent.setup();
+  await chooseInForm(user, "Mutual Non-Disclosure Agreement");
+
+  await waitFor(() => expect(created).toHaveBeenCalledWith(7));
+  expect(saves[0]).toMatchObject({ key: "POST /api/documents", body: { documentType: "mutual-nda" } });
+  await user.type(screen.getByLabelText("Governing Law"), "Delaware");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Saved"), { timeout: 3000 });
+  const saved = saves.at(-1)!;
+  expect(saved.key).toBe("PATCH /api/documents/7");
+  expect(saved.body).toMatchObject({ documentType: "mutual-nda", answers: { governingLaw: "Delaware" } });
+});
+
+test("reopens a saved draft as it was, without saving it again", async () => {
+  stubChat();
+  const messages = [
+    { role: "assistant" as const, content: "Which document do you need?" },
+    { role: "user" as const, content: "An NDA" },
+    { role: "assistant" as const, content: "Which state's law governs it?", filled: ["Purpose"] },
+  ];
+  render(
+    <DocumentCreator
+      documents={documents}
+      terms={terms}
+      saved={{
+        id: 7,
+        documentType: "mutual-nda",
+        answers: { purpose: "Exploring a deal", party1Company: "Acme Inc" },
+        messages,
+        createdOn: "2025-03-01",
+        updatedAt: "2025-03-01T10:00:00Z",
+      }}
+    />,
+  );
+
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Draft a Mutual Non-Disclosure Agreement");
+  expect(within(screen.getByRole("log")).getByText("Which state's law governs it?")).toBeTruthy();
+  expect(within(screen.getByRole("log")).getByText(/Filled in: Purpose/)).toBeTruthy();
+  expect(preview().getByText("Acme Inc")).toBeTruthy();
+  // The Effective Date defaults to the day the draft was started, not today.
+  expect(preview().getByText("March 1, 2025")).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  expect(saves).toEqual([]);
 });

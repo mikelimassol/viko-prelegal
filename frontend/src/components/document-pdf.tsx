@@ -1,4 +1,5 @@
 import { Document, Font, Link, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
+import { DISCLAIMER_TITLE } from "@/lib/documents/disclaimer";
 import type { Clause, DocumentView, Fill, TextInline } from "@/lib/documents/types";
 
 const FONT = "Source Serif 4";
@@ -21,7 +22,7 @@ const styles = StyleSheet.create({
   labelCell: { flex: 0.7 },
   signatureCell: { minHeight: 40 },
   bold: { fontWeight: "bold" },
-  footer: { position: "absolute", top: 744, left: 64, right: 64, textAlign: "center", fontSize: 8.5, color: "#555555" },
+  footer: { position: "absolute", top: 744, left: 64, right: 64, flexDirection: "row", justifyContent: "space-between", fontSize: 8.5, color: "#555555" },
 });
 
 export function registerFonts(base = "") {
@@ -51,6 +52,7 @@ export function DocumentPdf({ view }: { view: DocumentView }) {
     <Document title={view.title}>
       <Page size="LETTER" style={styles.page}>
         <View fixed style={styles.footer}>
+          <Text>{DISCLAIMER_TITLE}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
         <Text style={styles.title}>{view.title}</Text>

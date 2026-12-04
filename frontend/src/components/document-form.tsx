@@ -10,7 +10,7 @@ type Props = {
 };
 
 const inputClass =
-  "mt-1 block w-full rounded border border-field bg-white px-3 py-2 text-base text-black aria-invalid:border-error";
+  "mt-1 block w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand-blue aria-invalid:border-error";
 
 export function DocumentForm(props: Props) {
   const { spec } = props;
@@ -25,7 +25,7 @@ export function DocumentForm(props: Props) {
     <div className="space-y-10" onBlur={props.onBlur}>
       {groups.map((group) => (
         <fieldset key={group.legend} className="space-y-5">
-          <legend className="text-xl font-semibold">{group.legend}</legend>
+          <legend className="text-xl font-semibold text-brand-navy">{group.legend}</legend>
           {group.fields.map((field) =>
             field.kind === "term" ? (
               <TermField key={field.id} {...props} field={field} />
@@ -78,7 +78,7 @@ function TermField({ field, values, errors, onChange, onFocus }: FieldProps) {
     checked: fixed !== open,
     onChange: () => onChange(field.id, fixed ? field.default || "1" : "open"),
     onFocus: () => onFocus(field.id),
-    className: "size-4 accent-desk",
+    className: "size-4 accent-brand-blue",
   });
   return (
     <fieldset>
@@ -100,7 +100,7 @@ function TermField({ field, values, errors, onChange, onFocus }: FieldProps) {
           aria-describedby={describedBy(field, error)}
           onChange={(event) => onChange(field.id, event.target.value)}
           onFocus={() => onFocus(field.id)}
-          className="w-16 rounded border border-field bg-white px-2 py-1 text-base text-black disabled:opacity-50 aria-invalid:border-error"
+          className="w-16 rounded-md border border-line bg-white px-2 py-1 text-base text-ink focus:border-brand-blue disabled:opacity-50 aria-invalid:border-error"
         />
       </div>
       <FieldError field={field.id} error={error} />

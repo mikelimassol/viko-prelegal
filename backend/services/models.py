@@ -143,6 +143,12 @@ class ChatTurn(BaseModel):
 class ChatTurnWithUpdates(ChatTurn):
     """A turn about a chosen document. ``chat_turn_model`` narrows ``updates``."""
 
+    asking: str | None = Field(
+        description=(
+            "Id of the one field your reply asks the user about, or null if it asks "
+            "about none."
+        ),
+    )
     updates: BaseModel
 
 
@@ -219,3 +225,6 @@ class ChatResult(BaseModel):
     reply: str
     document: str | None
     updates: dict[str, str]
+    asking: str | None = Field(
+        description="The field the reply asks about, so the app can point to it.",
+    )

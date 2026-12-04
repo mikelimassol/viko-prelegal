@@ -1,6 +1,7 @@
 """HTTP contract for POST /api/chat, with the LLM call stubbed."""
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -42,8 +43,13 @@ def _body(**overrides: Any) -> dict[str, Any]:
 def llm(
     monkeypatch: pytest.MonkeyPatch,
     api_key: None,
-) -> None:
-    """Answer every chat turn with a canned reply, without calling OpenAI."""
+) -> list[str]:
+    """Answer every chat turn with a canned reply, without calling OpenAI.
+
+    Returns:
+        The field each answer about a document asked about, one per LLM call.
+    """
+    calls: list[str] = []
 
     def fake_complete(
         *,
@@ -59,10 +65,18 @@ def llm(
             )
         updates = response_format.model_fields["updates"].annotation
         assert updates is not None
+        # Ask about the field the prompt says comes next, as a well-behaved model does.
+        next_field = re.search(
+            pattern=r"in the order to ask about them: (\w+)",
+            string=messages[0]["content"],
+        )
+        assert next_field is not None
+        calls.append(next_field.group(1))
         return json.dumps(
             obj={
                 "reply": "Who signs for Acme Inc?",
                 "document": None,
+                "asking": next_field.group(1),
                 "updates": {
                     **dict.fromkeys(updates.model_fields),
                     "party1Company": "Acme Inc",
@@ -75,11 +89,12 @@ def llm(
         name="_complete",
         value=fake_complete,
     )
+    return calls
 
 
 def test_chat_returns_reply_and_field_updates(
     client: TestClient,
-    llm: None,
+    llm: list[str],
 ) -> None:
     response = client.post(
         url="/api/chat",
@@ -90,12 +105,14 @@ def test_chat_returns_reply_and_field_updates(
         "reply": "Who signs for Acme Inc?",
         "document": None,
         "updates": {"party1Company": "Acme Inc"},
+        "asking": "purpose",
     }
+    assert llm == ["purpose"]
 
 
 def test_chat_before_choosing_returns_the_chosen_document(
     client: TestClient,
-    llm: None,
+    llm: list[str],
 ) -> None:
     response = client.post(
         url="/api/chat",
@@ -109,12 +126,13 @@ def test_chat_before_choosing_returns_the_chosen_document(
         "reply": "Who signs for Acme Inc?",
         "document": NDA,
         "updates": {"party1Company": "Acme Inc"},
+        "asking": "governingLaw",
     }
 
 
 def test_chat_accepts_a_subset_of_the_document_fields(
     client: TestClient,
-    llm: None,
+    llm: list[str],
 ) -> None:
     response = client.post(
         url="/api/chat",
@@ -143,7 +161,7 @@ def test_chat_accepts_a_subset_of_the_document_fields(
 )
 def test_chat_rejects_invalid_requests(
     client: TestClient,
-    llm: None,
+    llm: list[str],
     overrides: dict[str, Any],
 ) -> None:
     response = client.post(
@@ -155,7 +173,7 @@ def test_chat_rejects_invalid_requests(
 
 def test_chat_requires_the_document_key(
     client: TestClient,
-    llm: None,
+    llm: list[str],
 ) -> None:
     body = _body()
     del body["document"]
@@ -168,7 +186,7 @@ def test_chat_requires_the_document_key(
 
 def test_chat_without_api_key_returns_503(
     client: TestClient,
-    llm: None,
+    llm: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv(
@@ -187,7 +205,7 @@ def test_chat_without_api_key_returns_503(
 
 def test_chat_llm_failure_returns_502(
     client: TestClient,
-    llm: None,
+    llm: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def failing_complete(

@@ -101,3 +101,6 @@ class ChatResponse(BaseModel):
         description="Id of the document the user just chose or switched to, else null.",
     )
     updates: dict[str, str]
+    asking: str | None = Field(
+        description="Id of the field the reply asks about, so the app can show it.",
+    )

@@ -32,8 +32,12 @@ afterEach(() => {
 
 const preview = () => within(screen.getByRole("region", { name: "Document preview" }));
 const party = (name: string) => within(screen.getByRole("group", { name }));
-const turn = (reply: string, updates: Record<string, string> = {}, document: string | null = null) =>
-  Response.json({ reply, document, updates });
+const turn = (
+  reply: string,
+  updates: Record<string, string> = {},
+  document: string | null = null,
+  asking: string | null = null,
+) => Response.json({ reply, document, updates, asking });
 
 function setup() {
   render(<DocumentCreator documents={documents} terms={terms} />);
@@ -244,6 +248,39 @@ test("offers the form after a download reminder, opened at the first gap", async
   expect(screen.getByRole("button", { name: "form" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText("Enter a governing law")).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByLabelText("Governing Law"));
+});
+
+test("points to the field the assistant asked about until it is answered", async () => {
+  stubChat(turn("Which state's law governs it?", {}, null, "governingLaw"), turn("Which courts?", { governingLaw: "Delaware" }, null, "jurisdiction"));
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
+  await screen.findByText("Which state's law governs it?");
+  const asked = (field: string) => preview().getByText(/.+/, { selector: `[data-field="${field}"]` });
+  expect(asked("governingLaw").className).toContain("outline-pen");
+
+  await user.type(screen.getByLabelText("Message"), "Delaware{Enter}");
+  await screen.findByText("Which courts?");
+  expect(asked("governingLaw").className).not.toContain("outline-pen");
+  expect(asked("jurisdiction").className).toContain("outline-pen");
+});
+
+test("opening the form focuses the field the assistant asked about", async () => {
+  stubChat(turn("Who signs for Party 1?", {}, null, "party1Name"));
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
+  await screen.findByText("Who signs for Party 1?");
+  await user.click(screen.getByRole("button", { name: "form" }));
+  expect(document.activeElement).toBe(party("Party 1").getByLabelText("Print Name"));
+});
+
+test("opening the form without an assistant question focuses the first gap, or the document choice", async () => {
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "form" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Document"));
+  await user.selectOptions(screen.getByLabelText("Document"), "Pilot Agreement");
+  await user.click(screen.getByRole("button", { name: "chat" }));
+  await user.click(screen.getByRole("button", { name: "form" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Product"));
 });
 
 test("shows what each reply filled in and what is still needed", async () => {

@@ -24,6 +24,8 @@ export function DocumentCreator({ documents, terms }: Props) {
   const [answers, setAnswers] = useState<Values>({});
   const [showErrors, setShowErrors] = useState(false);
   const [activeField, setActiveField] = useState<string | null>(null);
+  // The field the assistant last asked about; pointed out until it has an answer.
+  const [askedField, setAskedField] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "creating" | "failed">("idle");
   const previewRef = useRef<HTMLElement>(null);
   const chatRef = useRef<DocumentChatHandle>(null);
@@ -35,17 +37,21 @@ export function DocumentCreator({ documents, terms }: Props) {
     [spec, terms, values],
   );
   const errors = useMemo(() => (spec ? validate(spec, values) : {}), [spec, values]);
+  const pendingField = askedField && askedField in values && !values[askedField].trim() ? askedField : null;
+  // In the chat, the preview points to the field just asked about; in the form, to the focused one.
+  const highlighted = activeField ?? (mode === "chat" ? pendingField : null);
 
   useEffect(() => {
     const preview = previewRef.current;
-    const target = activeField && preview?.querySelector(`[data-field="${activeField}"]`);
+    const target = highlighted && preview?.querySelector(`[data-field="${highlighted}"]`);
     if (!preview || !target || preview.scrollHeight <= preview.clientHeight) return;
     const offset = target.getBoundingClientRect().top - preview.getBoundingClientRect().top;
     preview.scrollTo({ top: preview.scrollTop + offset - preview.clientHeight / 3 });
-  }, [activeField]);
+  }, [highlighted]);
 
   function choose(id: string) {
     setDocumentId(id);
+    setAskedField(null);
     setShowErrors(false);
     setStatus("idle");
   }
@@ -69,11 +75,11 @@ export function DocumentCreator({ documents, terms }: Props) {
     });
   }
 
-  /** Opens the form at the first gap. */
+  /** Opens the form at the field the assistant asked about, or else the first gap. */
   function openForm() {
-    const firstInvalid = spec?.fields.find((field) => errors[field.id]);
+    const target = spec ? (pendingField ?? spec.fields.find((field) => errors[field.id])?.id) : "document-choice";
     flushSync(() => setMode("form"));
-    if (firstInvalid) document.getElementById(firstInvalid.id)?.focus();
+    if (target) document.getElementById(target)?.focus();
   }
 
   async function download(event?: FormEvent) {
@@ -82,8 +88,10 @@ export function DocumentCreator({ documents, terms }: Props) {
     if (Object.keys(errors).length > 0) {
       setShowErrors(true);
       // In the chat, say what is missing there rather than leaving the conversation.
-      if (mode === "chat") chatRef.current?.remindMissing();
-      else openForm();
+      if (mode === "chat") {
+        chatRef.current?.remindMissing();
+        setAskedField(spec.fields.find((field) => errors[field.id])?.id ?? null);
+      } else openForm();
       return;
     }
 
@@ -115,7 +123,7 @@ export function DocumentCreator({ documents, terms }: Props) {
                 key={option}
                 type="button"
                 aria-pressed={mode === option}
-                onClick={() => setMode(option)}
+                onClick={option === "form" ? openForm : () => setMode("chat")}
                 className="rounded px-4 py-1.5 font-semibold capitalize aria-pressed:bg-desk aria-pressed:text-white"
               >
                 {option}
@@ -135,6 +143,7 @@ export function DocumentCreator({ documents, terms }: Props) {
           onChoose={choose}
           onAssistantChoose={chooseFromAssistant}
           onUpdates={applyChatUpdates}
+          onAsking={setAskedField}
           onUseForm={openForm}
         />
         <form
@@ -199,7 +208,7 @@ export function DocumentCreator({ documents, terms }: Props) {
         className="bg-desk px-4 py-8 sm:px-10 lg:min-h-0 lg:overflow-y-auto"
       >
         {view ? (
-          <DocumentPreview view={view} activeField={activeField} />
+          <DocumentPreview view={view} activeField={highlighted} />
         ) : (
           <div className="mx-auto max-w-[46rem] rounded bg-white/10 px-6 py-16 text-center text-white">
             <p className="text-xl font-semibold">Your document will appear here</p>

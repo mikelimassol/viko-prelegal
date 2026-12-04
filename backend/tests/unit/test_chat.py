@@ -108,7 +108,7 @@ def test_every_turn_property_is_required_for_strict_structured_outputs(
 ) -> None:
     model = chat_turn_model(document=documents()[document_id])
     schema = model.model_json_schema()
-    assert set(schema["required"]) == {"reply", "document", "updates"}
+    assert set(schema["required"]) == {"reply", "document", "asking", "updates"}
     updates = schema["$defs"]["Updates"]
     assert set(updates["required"]) == set(updates["properties"])
     assert list(updates["properties"]) == list(blank_values(document_id=document_id))
@@ -279,6 +279,7 @@ def test_reply_returns_reply_and_valid_updates(
         monkeypatch,
         turn_json(
             reply=" Got it. ",
+            asking="purpose",
             party1Company="Acme",
             mndaTerm="zero",
         ),
@@ -287,6 +288,7 @@ def test_reply_returns_reply_and_valid_updates(
         reply="Got it.",
         document=None,
         updates={"party1Company": "Acme"},
+        asking="purpose",
     )
     [(messages, _)] = calls
     assert messages[0]["role"] == "system"
@@ -305,18 +307,20 @@ def test_reply_answers_again_for_a_chosen_document_to_fill_its_fields(
             drafting=None,
         ),
         turn_json(
-            reply="Who signs for Acme?",
+            reply="Which state's law governs the NDA?",
+            asking="governingLaw",
             party1Company="Acme",
             party2Company="Globex",
         ),
     )
     assert _reply(document_id=None) == ChatResult(
-        reply="Who signs for Acme?",
+        reply="Which state's law governs the NDA?",
         document=NDA,
         updates={
             "party1Company": "Acme",
             "party2Company": "Globex",
         },
+        asking="governingLaw",
     )
     [(first_messages, first_schema), (second_messages, second_schema)] = calls
     assert first_schema is ChatTurn
@@ -339,17 +343,19 @@ def test_reply_switching_document_carries_values_and_fills_the_new_one(
             governingLaw="Delaware",
         ),
         turn_json(
-            reply="What is the product?",
+            reply="When does it take effect?",
             drafting="csa",
+            asking="effectiveDate",
             fees="$100 a month",
             purpose="ignored",
         ),
     )
     result = _reply(values={**blank_values(), "party1Company": "Acme"})
     assert result == ChatResult(
-        reply="What is the product?",
+        reply="When does it take effect?",
         document="csa",
         updates={"fees": "$100 a month"},
+        asking="effectiveDate",
     )
     [_, (second_messages, _)] = calls
     assert '"party1Company": "Acme"' in second_messages[0]["content"]
@@ -366,7 +372,10 @@ def test_reply_ignores_the_current_or_an_unknown_document(
 ) -> None:
     calls = _answer_with(
         monkeypatch,
-        turn_json(chosen=chosen),
+        turn_json(
+            chosen=chosen,
+            asking="purpose",
+        ),
     )
     assert _reply().document is None
     assert len(calls) == 1
@@ -387,7 +396,213 @@ def test_reply_before_choosing_has_no_updates(
         reply="Which document?",
         document=None,
         updates={},
+        asking=None,
     )
+
+
+def _nda_values(**overrides: str) -> dict[str, str]:
+    """Give the NDA its defaults, then the given values.
+
+    Args:
+        **overrides: Field values to set.
+
+    Returns:
+        The NDA's values.
+    """
+    return {
+        **chat.carry_over(
+            values={},
+            document=documents()[NDA],
+            today=TODAY,
+        ),
+        **overrides,
+    }
+
+
+def test_reply_asks_again_when_the_model_skips_the_next_field(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="Who signs for the other party?",
+            asking="party2Name",
+        ),
+        turn_json(
+            reply="Which state's law governs the NDA?",
+            asking="governingLaw",
+        ),
+    )
+    result = _reply(values=_nda_values())
+    assert result.reply == "Which state's law governs the NDA?"
+    assert result.asking == "governingLaw"
+    [(first, _), (second, _)] = calls
+    assert "did not ask about the right field" not in first[0]["content"]
+    assert (
+        "ask exactly one question, about governingLaw (Governing Law), and set "
+        "asking to governingLaw."
+    ) in second[0]["content"]
+
+
+def test_reply_asks_again_when_the_model_asks_nothing_while_fields_are_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="The NDA is ready.",
+            governingLaw="Delaware",
+        ),
+        turn_json(
+            reply="Which courts should hear disputes?",
+            asking="jurisdiction",
+            governingLaw="Delaware",
+        ),
+    )
+    result = _reply(values=_nda_values())
+    assert len(calls) == 2
+    assert result.updates == {"governingLaw": "Delaware"}
+    assert result.asking == "jurisdiction"
+
+
+def test_reply_keeps_values_from_the_first_answer_when_asking_again(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="Noted.",
+            governingLaw="Delaware",
+            party1Company="Acme",
+        ),
+        turn_json(
+            reply="Which courts should hear disputes?",
+            asking="jurisdiction",
+        ),
+    )
+    result = _reply(values=_nda_values())
+    assert result.updates == {
+        "governingLaw": "Delaware",
+        "party1Company": "Acme",
+    }
+    assert result.asking == "jurisdiction"
+    [_, (second, _)] = calls
+    assert '"governingLaw": "Delaware"' in second[0]["content"]
+
+
+def test_reply_points_to_nothing_if_asking_again_still_asks_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    _answer_with(
+        monkeypatch,
+        turn_json(reply="Thanks."),
+        turn_json(reply="Thanks again."),
+    )
+    result = _reply(values=_nda_values())
+    assert result.reply == "Thanks again."
+    assert result.asking is None
+
+
+def test_reply_switching_document_can_ask_again_for_the_new_one(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="Switching.",
+            chosen="csa",
+        ),
+        turn_json(
+            reply="Who is the customer?",
+            drafting="csa",
+            asking="party2Name",
+        ),
+        turn_json(
+            reply="What is the product?",
+            drafting="csa",
+            asking="product",
+        ),
+    )
+    result = _reply(
+        values=_nda_values(
+            governingLaw="Delaware",
+            party1Company="Acme",
+        ),
+    )
+    assert len(calls) == 3
+    assert result.document == "csa"
+    assert result.asking == "product"
+    third = calls[2][0][0]["content"]
+    assert "drafting the Cloud Service Agreement" in third
+    assert "about product (Product), and set asking to product." in third
+    assert '"party1Company": "Acme"' in third
+
+
+def test_reply_moves_on_when_the_answer_fills_the_field_it_asked_about(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="Which courts should hear disputes?",
+            asking="jurisdiction",
+            governingLaw="Delaware",
+        ),
+    )
+    assert _reply(values=_nda_values()).asking == "jurisdiction"
+    assert len(calls) == 1
+
+
+def test_reply_points_to_the_next_field_if_the_model_names_a_filled_one(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(
+            reply="Which courts?",
+            asking="governingLaw",
+            governingLaw="Delaware",
+        ),
+        turn_json(
+            reply="Which courts?",
+            asking="governingLaw",
+            governingLaw="Delaware",
+        ),
+    )
+    assert _reply(values=_nda_values()).asking == "jurisdiction"
+    assert len(calls) == 2
+
+
+def test_reply_accepts_no_question_once_required_fields_are_filled(
+    monkeypatch: pytest.MonkeyPatch,
+    api_key: None,
+) -> None:
+    complete = _nda_values(
+        governingLaw="Delaware",
+        jurisdiction="courts located in New Castle, DE",
+        party1Name="Jane",
+        party1Address="jane@acme.test",
+        party2Name="Bob",
+        party2Address="bob@globex.test",
+    )
+    calls = _answer_with(
+        monkeypatch,
+        turn_json(reply="Want to add anything optional?"),
+        turn_json(
+            reply="What changes to the standard terms?",
+            asking="modifications",
+        ),
+    )
+    assert _reply(values=complete).asking is None
+    assert _reply(values=complete).asking == "modifications"
+    assert len(calls) == 2
 
 
 def test_reply_without_api_key_is_unavailable(

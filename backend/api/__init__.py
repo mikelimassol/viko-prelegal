@@ -82,4 +82,5 @@ def post_chat(request: ChatRequest) -> ChatResponse:
         reply=result.reply,
         document=result.document,
         updates=result.updates,
+        asking=result.asking,
     )

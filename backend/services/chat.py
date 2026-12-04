@@ -49,7 +49,11 @@ def reply(
     """Answer the user's latest message and extract the field values it provides.
 
     When the user chooses or switches document, the turn is answered again for the
-    new document, so details given in the same message fill in its fields.
+    new document, so details given in the same message fill in its fields. While
+    required fields are missing, each reply should ask about exactly the next one in
+    document order; a reply that asks about anything else is asked for once more,
+    naming the field. So a turn makes up to three LLM calls (choose, answer, ask
+    again); a second answer that is still off is accepted as it is.
 
     Args:
         messages: Conversation so far, ending with the user's message.
@@ -58,8 +62,9 @@ def reply(
         today: The user's local date, so "today" can become an effective date.
 
     Returns:
-        The assistant's reply, the document the user chose if it changed, and the
-        valid field changes for the document drafted from now on.
+        The assistant's reply, the document the user chose if it changed, the valid
+        field changes for the document drafted from now on, and the field the reply
+        asks about.
 
     Raises:
         ChatUnavailableError: If ``OPENAI_API_KEY`` is unset or empty.
@@ -74,35 +79,142 @@ def reply(
         values=values,
         today=today,
     )
+    switched_to: str | None = None
     chosen = documents().get(turn.document or "")
-    if chosen is None or (document is not None and chosen.id == document.id):
-        return ChatResult(
-            reply=turn.reply.strip(),
-            document=None,
-            updates=_valid_updates(
-                turn=turn,
-                document=document,
-            ),
-        )
-
-    second = _ask(
-        messages=messages,
-        document=chosen,
-        values=carry_over(
+    if chosen is not None and (document is None or chosen.id != document.id):
+        switched_to = chosen.id
+        document = chosen
+        values = carry_over(
             values=values,
             document=chosen,
             today=today,
-        ),
-        today=today,
+        )
+        turn = _ask(
+            messages=messages,
+            document=document,
+            values=values,
+            today=today,
+        )
+    if document is None:
+        return ChatResult(
+            reply=turn.reply.strip(),
+            document=None,
+            updates={},
+            asking=None,
+        )
+
+    updates = _valid_updates(
+        turn=turn,
+        document=document,
     )
+    expected = _next_required(
+        document=document,
+        values={**values, **updates},
+    )
+    if expected is not None and _asking(turn=turn) != expected.id:
+        # Keep what the first answer extracted; the second may not repeat it.
+        turn = _ask(
+            messages=messages,
+            document=document,
+            values={**values, **updates},
+            today=today,
+            next_field=expected,
+        )
+        updates = {
+            **updates,
+            **_valid_updates(
+                turn=turn,
+                document=document,
+            ),
+        }
     return ChatResult(
-        reply=second.reply.strip(),
-        document=chosen.id,
-        updates=_valid_updates(
-            turn=second,
-            document=chosen,
+        reply=turn.reply.strip(),
+        document=switched_to,
+        updates=updates,
+        asking=_pointed_field(
+            turn=turn,
+            document=document,
+            values={**values, **updates},
         ),
     )
+
+
+def _pointed_field(
+    *,
+    turn: ChatTurn,
+    document: DocumentSpec,
+    values: dict[str, str],
+) -> str | None:
+    """Decide which field the app points the user to after a reply.
+
+    Args:
+        turn: The model's final answer.
+        document: The document being drafted.
+        values: Its values after this turn's changes.
+
+    Returns:
+        The field the reply asks about, if it names one that is still empty. If it
+        names an unknown or filled field, the next missing required field instead.
+        None if the reply asks about nothing, so no field is pointed to that the
+        assistant did not ask about.
+    """
+    asking = _asking(turn=turn)
+    if asking is None:
+        return None
+    field_ids = {field.id for field in document.fields}
+    if (
+        asking in field_ids
+        and not values.get(
+            asking,
+            "",
+        ).strip()
+    ):
+        return asking
+    next_field = _next_required(
+        document=document,
+        values=values,
+    )
+    return next_field.id if next_field else None
+
+
+def _next_required(
+    *,
+    document: DocumentSpec,
+    values: dict[str, str],
+) -> FieldSpec | None:
+    """Find the first required field without a value, in document order.
+
+    Args:
+        document: The document being drafted.
+        values: Its field values, by field id.
+
+    Returns:
+        The field, or None if every required field has a value.
+    """
+    return next(
+        (
+            field
+            for field in document.fields
+            if field.required
+            and not values.get(
+                field.id,
+                "",
+            ).strip()
+        ),
+        None,
+    )
+
+
+def _asking(*, turn: ChatTurn) -> str | None:
+    """Read which field a turn says its reply asks about.
+
+    Args:
+        turn: The model's answer.
+
+    Returns:
+        The field id, or None for a turn without a document or without a question.
+    """
+    return turn.asking if isinstance(turn, ChatTurnWithUpdates) else None
 
 
 def carry_over(
@@ -140,6 +252,7 @@ def _ask(
     document: DocumentSpec | None,
     values: dict[str, str],
     today: date,
+    next_field: FieldSpec | None = None,
 ) -> ChatTurn:
     """Ask the LLM for one structured turn about a document, or about choosing one.
 
@@ -148,6 +261,8 @@ def _ask(
         document: The document being drafted, or None while the user is choosing.
         values: Field values of the document, by field id.
         today: The user's local date.
+        next_field: The field the reply must ask about, when the model's first
+            answer asked about something else.
 
     Returns:
         The validated turn, with a non-empty reply.
@@ -162,6 +277,7 @@ def _ask(
             document=document,
             values=values,
             today=today,
+            next_field=next_field,
         ),
     )
     content = _complete(
@@ -204,6 +320,7 @@ def build_system_prompt(
     document: DocumentSpec | None,
     values: dict[str, str],
     today: date,
+    next_field: FieldSpec | None = None,
 ) -> str:
     """Write the instructions for choosing a document or filling one in.
 
@@ -211,6 +328,7 @@ def build_system_prompt(
         document: The document being drafted, or None while the user is choosing.
         values: Field values currently shown in the document.
         today: The user's local date.
+        next_field: A field the reply must ask about, overriding the usual order.
 
     Returns:
         The system prompt.
@@ -274,6 +392,14 @@ id and ask your first question about it. Otherwise leave document null.
     next_optional = _question_list(
         fields=[field for field in missing if not field.required],
     )
+    focus = (
+        "\n- Your previous answer did not ask about the right field. In this reply, "
+        "answer the user's message if it needs an answer, then ask exactly one "
+        f"question, about {_question_list(fields=[next_field])}, and set asking to "
+        f"{next_field.id}."
+        if next_field
+        else ""
+    )
     return f"""{intro}
 The user is drafting the {document.name} ({document.id}). Its parties are \
 {document.parties[0]} (party 1) and {document.parties[1]} (party 2).
@@ -291,14 +417,16 @@ Missing required fields, in the order to ask about them: {next_required or "none
 Missing optional fields, in order: {next_optional or "none"}.
 
 How to respond:
-- Guide the user through the document in order: ask about the first one or two \
-missing required fields in the list above, in plain language, and nothing further \
-down the list. Do not skip ahead or reorder them. If the user's message answers other \
-fields as well, record those too, then continue from the first field still missing.
+- Ask exactly one question per reply, about one field: the first field in the \
+missing required list above that your updates in this turn do not fill. Never ask \
+about two fields in one reply, skip ahead or reorder them. Set asking to that \
+field's id. If the user's message answers other fields as well, record those too.
 - Do not ask about fields that already have a value unless the user wants to change \
 them.
-- Once no required fields are missing, offer the missing optional fields in their \
-order, briefly, and let the user skip them.
+- Once no required fields are missing, ask once whether the user wants to fill any \
+of the missing optional fields, naming them briefly, with asking null. If they pick \
+one, ask about it and set asking to it; if they decline, say the document is ready.\
+{focus}
 - Mention any defaults and let the user keep or change them rather than asking about \
 each one.
 - In updates, set a field only to a value the user stated or clearly confirmed. Never \

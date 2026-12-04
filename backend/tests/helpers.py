@@ -27,6 +27,7 @@ def turn_json(
     reply: str = "Who is the other party?",
     chosen: str | None = None,
     drafting: str | None = NDA,
+    asking: str | None = None,
     **updates: str,
 ) -> str:
     """Write an LLM answer in the shape of the turn schema.
@@ -36,6 +37,7 @@ def turn_json(
         chosen: The document the assistant chose in this turn, if any.
         drafting: The document the turn is about, which decides the update fields;
             None for a turn before a document is chosen, which has no updates.
+        asking: The field the reply asks about, for a turn about a document.
         **updates: Fields to change; every other field is null.
 
     Returns:
@@ -46,6 +48,7 @@ def turn_json(
         "document": chosen,
     }
     if drafting is not None:
+        answer["asking"] = asking
         answer["updates"] = {
             **dict.fromkeys(blank_values(document_id=drafting)),
             **updates,

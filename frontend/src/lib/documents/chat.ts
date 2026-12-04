@@ -2,8 +2,11 @@ import type { Values } from "./types";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-/** `document` is set when the assistant chose or switched the document in this turn. */
-export type ChatTurn = { reply: string; document: string | null; updates: Values };
+/**
+ * `document` is set when the assistant chose or switched the document in this turn;
+ * `asking` is the field its reply asks about.
+ */
+export type ChatTurn = { reply: string; document: string | null; updates: Values; asking: string | null };
 
 /** Shown first, and sent with the history so the assistant knows what it asked. */
 export const GREETING: ChatMessage = {

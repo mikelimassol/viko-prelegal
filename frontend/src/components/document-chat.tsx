@@ -34,6 +34,8 @@ type Props = {
   onAssistantChoose: (id: string, sentFrom: string | null) => void;
   /** Called with the assistant's changes and the values they were based on. */
   onUpdates: (updates: Values, basedOn: Values) => void;
+  /** Called with the field the assistant's latest reply asks about, if any. */
+  onAsking: (field: string | null) => void;
   onUseForm: () => void;
   hidden: boolean;
 };
@@ -43,7 +45,7 @@ const SHOWN_MISSING = 3;
 
 /** Kept mounted while hidden, so the conversation survives switching to the form. */
 export function DocumentChat(props: Props) {
-  const { ref, documents, spec, values, valuesFor, today, onChoose, onAssistantChoose, onUpdates, onUseForm, hidden } = props;
+  const { ref, documents, spec, values, valuesFor, today, onChoose, onAssistantChoose, onUpdates, onAsking, onUseForm, hidden } = props;
   const [entries, setEntries] = useState<Entry[]>([GREETING]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -91,6 +93,7 @@ export function DocumentChat(props: Props) {
       setEntries((current) => [...current, { role: "assistant", content: turn.reply, filled }]);
       onUpdates(turn.updates, basedOn);
       if (turn.document) onAssistantChoose(turn.document, documentId);
+      onAsking(turn.asking);
     } catch (error) {
       if (!(error instanceof ChatError)) throw error;
       setFailure(error);

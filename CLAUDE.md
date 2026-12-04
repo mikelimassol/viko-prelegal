@@ -12,13 +12,7 @@ The finished V1 will support all 11 document types via AI chat with full user au
 
 ## Development process
 
-When instructed to build a feature:
-1. Use your Atlassian tools to read the feature instructions from Jira
-2. Develop the feature - do not skip any step from the feature-dev 7 step process
-3. Thoroughly test the feature with unit tests and integration tests and fix any issues
-4. If the change touches `backend/`, run the `python-reviewer` agent on the backend diff, fix everything it finds (record anything deliberately deferred in this file instead), and re-run the backend checks and tests
-5. Submit a PR using your github tools
-6. Update this file: move the ticket's row in [Implementation status](#implementation-status), summarise what was built, and add any decisions or gotchas from the conversation to [Decisions and local setup](#decisions-and-local-setup)
+Follow the development process and the rules for keeping this file up to date in the user-level `~/.claude/CLAUDE.md`. For this project the Jira project is VIKO (see [Implementation status](#implementation-status)), the Python backend is `backend/`, and decisions go in [Decisions and local setup](#decisions-and-local-setup).
 
 ## AI design
 
@@ -33,13 +27,6 @@ The backend should be in backend/ and be a uv project, using FastAPI.
 The frontend should be in frontend/  
 The database should use PostgreSQL, with a named docker volume so data persists across restarts, allowing for a users table with sign up and sign in.  
 Database access uses SQLAlchemy 2.x models. Schema changes are managed with Alembic migrations in backend/migrations/, applied automatically with `alembic upgrade head` on backend startup. Never use `Base.metadata.create_all()` to manage the schema. Use the alembic-migrations skill whenever creating or changing models or migrations.  
-
-Migration rules:
-- Renames: autogenerate emits drop+add, which loses data. Always hand-edit to `op.alter_column(..., new_column_name=...)` / `op.rename_table(...)`. If only the Python attribute name should change, map it instead (`mapped_column("old_db_name")`) and skip the migration.
-- Drops: first remove all code usage, then drop the column/table in a separate, later migration.
-- Every migration must have a working `downgrade()` and be reviewed before committing.
-- All constraints are named via the SQLAlchemy `MetaData(naming_convention=...)` so autogenerate can track them.
-
 
 Consider statically building the frontend and serving it via FastAPI, if that will work.  
 There should be scripts in scripts/ for:  
@@ -64,15 +51,6 @@ Backend available at http://localhost:8000
 - Purple Secondary: `#753991` (submit buttons)
 - Dark Navy: `#032147` (headings)
 - Gray Text: `#888888`
-
-## Keeping this file up to date
-
-This file is the source of truth for project progress. Update it yourself, without being asked, whenever:
-- a Jira ticket is started, opened as a PR, or merged (re-read the VIKO project in Jira first, since tickets may have been added or changed)
-- a decision is made in conversation that changes how the project is built or run (models, ports, env variables, tooling)
-- you hit a setup problem and find the fix, so the next session does not repeat it
-
-Keep entries short and factual, include the ticket key and PR number, and remove anything that is no longer true.
 
 ## Implementation status
 
@@ -101,7 +79,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
-- **Project configuration:** `.claude/` holds the openai and alembic-migrations skills, the database and Python API rules, and the python-developer / python-reviewer agents.
+- **Project configuration:** `.claude/` holds the openai skill and the database and backend rules. The python-developer / python-reviewer agents, the general Python rule (`python-conventions.md`), the alembic-migrations skill and the development process live in the user-level `~/.claude/`.
 
 ## Decisions and local setup
 
@@ -112,6 +90,3 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 - **NDA chat design (VIKO-5):** the field list is defined twice, `NdaValues` in `frontend/src/lib/mnda/` and `NdaFields`/`NdaUpdates` in `backend/services/models.py`; change both together. VIKO-6 is expected to generalise this module into per-document definitions. The prompt tells the model to write `purpose` as a full clause; without it the model shortened it to a few words.
 - **VIKO-7 must secure `/api/chat`:** it has no sign-in or rate limit, so anyone who can reach the app can spend OpenAI credit. That is acceptable while the app listens only on `127.0.0.1`; add auth (and ideally a rate limit) to the route when real sign-in lands.
 - **Frontend against the API in dev:** static export ignores Next rewrites, so set `CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and run `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.
-- **GitHub tooling:** the `gh` CLI is not installed; PRs go through the github plugin connector. If it fails in Claude Desktop with "Authorization header is badly formatted", authenticate it from the CLI (`claude`, then `/mcp` → github) and reconnect it in the desktop session.
-- **Module layout (backend):** models always go in their own module per package (`repositories/models.py`, `api/schemas.py`, `services/models.py`), and exception classes in an `exceptions.py`: common ones shared across packages in `backend/exceptions.py`, package-only ones in that package's `exceptions.py`; see `.claude/rules/python-api-conventions.md`.
-- **Commits:** stage only the files for the change at hand; leave unrelated working-tree edits uncommitted and point them out.

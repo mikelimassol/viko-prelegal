@@ -6,10 +6,10 @@ FastAPI app with PostgreSQL via SQLAlchemy 2.x and Alembic. `main.py` builds the
 
 ## Rules
 
-- [Python API conventions](../.claude/rules/python-api-conventions.md): wins over the
-  general Python skills where they differ.
+- Python conventions: the user-level `~/.claude/rules/python-conventions.md`, plus the
+  [Prelegal backend conventions](../.claude/rules/python-api-conventions.md), which win where they differ.
 - [Database design](../.claude/rules/database.md): keep its Schema section in sync with migrations.
-- [Alembic migrations skill](../.claude/skills/alembic-migrations/SKILL.md): every schema change.
+- The user-level `alembic-migrations` skill: every schema change.
 
 ## Layout
 

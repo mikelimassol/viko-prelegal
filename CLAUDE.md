@@ -24,6 +24,7 @@ There is an OPENAI_API_KEY in the .env file in the project root.
 
 The app (backend + frontend) should be packaged into a Docker container, run alongside a PostgreSQL container via docker compose.  
 The backend should be in backend/ and be a uv project, using FastAPI.  
+APIs always return camelCase JSON attributes: Pydantic models keep snake_case attributes with camelCase aliases (user-level Python conventions, API naming).  
 The frontend should be in frontend/  
 The database is PostgreSQL, with a users table for sign up and sign in. Migrations live in backend/migrations/; the user-level database and Python rules cover everything else.  
 

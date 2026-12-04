@@ -15,6 +15,7 @@ from pydantic import (
     create_model,
     model_validator,
 )
+from pydantic.alias_generators import to_camel
 
 MAX_FIELD_LENGTH = 2000
 
@@ -30,7 +31,22 @@ PARTY_FIELD_PREFIX = "party"
 DEFAULT_TODAY = "today"
 
 
-class PartyFieldDefinition(BaseModel):
+class CamelModel(BaseModel):
+    """A model whose JSON uses camelCase names for its snake_case attributes.
+
+    APIs and documents.json use camelCase; subclasses accept either spelling and
+    always write camelCase.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        validate_by_name=True,
+        validate_by_alias=True,
+        serialize_by_alias=True,
+    )
+
+
+class PartyFieldDefinition(CamelModel):
     """A detail every document asks for each party, such as the signer's name."""
 
     model_config = ConfigDict(extra="forbid")
@@ -43,7 +59,7 @@ class PartyFieldDefinition(BaseModel):
     hint: str | None = None
 
 
-class FieldDefinition(BaseModel):
+class FieldDefinition(CamelModel):
     """A field as documents.json defines it, shared by every document that uses it."""
 
     model_config = ConfigDict(extra="forbid")
@@ -54,11 +70,11 @@ class FieldDefinition(BaseModel):
     default: str = ""
     # Display settings that only the frontend reads.
     hint: str | None = None
-    openLabel: str | None = None
+    open_label: str | None = None
     empty: str | None = None
 
 
-class DocumentDefinition(BaseModel):
+class DocumentDefinition(CamelModel):
     """A document as documents.json lists it, referring to shared fields by id."""
 
     model_config = ConfigDict(extra="forbid")
@@ -73,12 +89,12 @@ class DocumentDefinition(BaseModel):
     labels: dict[str, str] = {}
 
 
-class Catalog(BaseModel):
+class Catalog(CamelModel):
     """The whole of documents.json."""
 
     model_config = ConfigDict(extra="forbid")
 
-    partyFields: list[PartyFieldDefinition]
+    party_fields: list[PartyFieldDefinition]
     fields: dict[str, FieldDefinition]
     documents: list[DocumentDefinition]
 

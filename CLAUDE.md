@@ -26,24 +26,10 @@ The app (backend + frontend) should be packaged into a Docker container, run alo
 The backend should be in backend/ and be a uv project, using FastAPI.  
 APIs always return camelCase JSON attributes: Pydantic models keep snake_case attributes with camelCase aliases (user-level Python conventions, API naming).  
 The frontend should be in frontend/  
-The database should use PostgreSQL, with a named docker volume so data persists across restarts, allowing for a users table with sign up and sign in.  
-Database access uses SQLAlchemy 2.x models. Schema changes are managed with Alembic migrations in backend/migrations/, applied automatically with `alembic upgrade head` on backend startup. Never use `Base.metadata.create_all()` to manage the schema. Use the alembic-migrations skill whenever creating or changing models or migrations.  
+The database is PostgreSQL, with a users table for sign up and sign in. Migrations live in backend/migrations/; the user-level database and Python rules cover everything else.  
 
 Consider statically building the frontend and serving it via FastAPI, if that will work.  
-There should be scripts in scripts/ for:  
-```bash
-# Mac
-scripts/start-mac.sh    # Start
-scripts/stop-mac.sh     # Stop
-
-# Linux
-scripts/start-linux.sh
-scripts/stop-linux.sh
-
-# Windows
-scripts/start-windows.ps1
-scripts/stop-windows.ps1
-```
+Start/stop scripts in scripts/ follow the user-level Docker projects convention.  
 Backend available at http://localhost:8000
 
 ## Color Scheme
@@ -63,7 +49,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 | VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
 | VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Done, PR #5 merged (Jira still To Do) |
 | VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Done, PR #6 merged (Jira still To Do) |
-| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | Built, PR #7 open (Jira still To Do) |
+| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | Done, PR #7 merged (Jira still To Do) |
 | VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
 
 ### Built so far
@@ -80,7 +66,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
-- **VIKO-6** (PR #7, open):
+- **VIKO-6** (PR #7, merged):
   - All 11 document types. `documents.json` (repo root) defines shared fields (label, kind `text`/`multiline`/`date`/`term`, LLM description, hint, default) and each document's template, party roles, fields, optional fields and label overrides. Its `partyFields` define the details asked of both parties, generated as `party1Name`, `party2Address`, …. Backend `services/documents.py` and frontend `lib/documents/catalog.ts` both resolve it. A field `"default": "today"` means the user's local date.
   - Every document, the NDA included, gets a generated cover page (key terms + signature table) followed by its Standard Terms word for word, parsed by `lib/documents/terms.ts` (nested 1. / 1.1 / (a) lists, header spans bold). The NDA's official `Mutual-NDA-coverpage.md` is no longer used.
   - Chat mode opens by asking which document and lists all 11 as buttons (name + description); form mode has a Document select. `POST /api/chat` takes `document` (id or null) and `answers` (every value the user has given, for any document; the backend applies the document's defaults); with no document the prompt lists the catalog and handles unsupported requests (closest document, or none for e.g. a will). When the assistant chooses or switches document, the backend answers the turn again with the new document's schema so details in that message are kept.

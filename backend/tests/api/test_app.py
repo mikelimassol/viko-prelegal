@@ -1,4 +1,4 @@
-"""HTTP contract for health, static frontend serving and unknown API paths."""
+"""HTTP contract for health, static frontend serving, unknown API paths and CORS."""
 
 from pathlib import Path
 
@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import create_app
+from tests.helpers import UNUSED_DATABASE_URL
 
 
 def test_health_reports_ok(client: TestClient) -> None:
@@ -78,3 +79,38 @@ def test_requires_a_database_url(
     )
     with pytest.raises(KeyError):
         create_app(frontend_export=frontend_export)
+
+
+def test_cors_is_off_unless_configured(client: TestClient) -> None:
+    response = client.options(
+        url="/api/chat",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allows_configured_dev_origin(
+    monkeypatch: pytest.MonkeyPatch,
+    frontend_export: Path,
+) -> None:
+    monkeypatch.setenv(
+        name="CORS_ORIGINS",
+        value="http://localhost:5173, http://localhost:3000",
+    )
+    app = create_app(
+        frontend_export=frontend_export,
+        database_url=UNUSED_DATABASE_URL,
+    )
+    with TestClient(app=app) as client:
+        response = client.options(
+            url="/api/chat",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"

@@ -12,9 +12,10 @@ RUN useradd --system --no-create-home --uid 10001 app
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev
-COPY backend/main.py backend/alembic.ini backend/entrypoint.sh ./
+COPY backend/main.py backend/exceptions.py backend/alembic.ini backend/entrypoint.sh ./
 COPY backend/api/ ./api/
 COPY backend/repositories/ ./repositories/
+COPY backend/services/ ./services/
 COPY backend/migrations/ ./migrations/
 COPY --from=frontend-build /build/frontend/out /app/frontend/out
 ENV PATH="/app/backend/.venv/bin:$PATH"

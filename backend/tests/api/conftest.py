@@ -8,10 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from main import create_app
-
-# The engine connects lazily and the API routes under test never open a session,
-# so no PostgreSQL server is needed.
-UNUSED_DATABASE_URL = "postgresql+psycopg://unused:unused@127.0.0.1:1/unused"
+from tests.helpers import UNUSED_DATABASE_URL
 
 
 @pytest.fixture

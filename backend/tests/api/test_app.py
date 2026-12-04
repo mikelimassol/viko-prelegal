@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import create_app
-from tests.api.conftest import UNUSED_DATABASE_URL
+from tests.helpers import UNUSED_DATABASE_URL
 
 
 def test_health_reports_ok(client: TestClient) -> None:
@@ -98,7 +98,7 @@ def test_cors_allows_configured_dev_origin(
 ) -> None:
     monkeypatch.setenv(
         name="CORS_ORIGINS",
-        value="http://localhost:3000",
+        value="http://localhost:5173, http://localhost:3000",
     )
     app = create_app(
         frontend_export=frontend_export,

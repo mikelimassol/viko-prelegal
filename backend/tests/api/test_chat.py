@@ -6,13 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services import nda
-from tests.conftest import (
+from tests.helpers import (
     BLANK_VALUES,
     turn_json,
 )
 
 
 def _body(**overrides: Any) -> dict[str, Any]:
+    """Build a valid chat request, replacing the given top-level keys."""
     return {
         "messages": [
             {"role": "assistant", "content": "What is the NDA for?"},
@@ -105,7 +106,7 @@ def test_chat_llm_failure_returns_502(
     llm: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def failing_complete(*, messages: list[dict[str, str]]) -> str:
+    def failing_complete(*, messages: list[nda.Message]) -> str:
         raise nda.ChatFailedError("provider down")
 
     monkeypatch.setattr(

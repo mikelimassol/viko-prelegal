@@ -81,7 +81,7 @@ def create_app(
     if cors_origins := environ.get("CORS_ORIGINS"):
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=cors_origins.split(","),
+            allow_origins=[origin.strip() for origin in cors_origins.split(sep=",")],
             allow_methods=["*"],
             allow_headers=["*"],
         )

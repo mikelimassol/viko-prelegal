@@ -4,9 +4,16 @@ import json
 import re
 from datetime import date
 from os import environ
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Literal,
+    TypedDict,
+)
 
-from dotenv import find_dotenv, load_dotenv
+from dotenv import (
+    find_dotenv,
+    load_dotenv,
+)
 from litellm import completion
 from pydantic import (
     BaseModel,
@@ -14,7 +21,7 @@ from pydantic import (
     ValidationError,
 )
 
-load_dotenv(find_dotenv(usecwd=True))
+load_dotenv(dotenv_path=find_dotenv(usecwd=True))
 MODEL = "openai/gpt-6-luna"
 
 REQUIRED_FIELDS = (
@@ -28,9 +35,9 @@ REQUIRED_FIELDS = (
     "party2Address",
 )
 MAX_FIELD_LENGTH = 2000
-_YEARS = re.compile(r"^[1-9]\d?$")
+_YEARS = re.compile(pattern=r"^[1-9]\d?$")
 # date.fromisoformat also accepts compact dates such as 20261203; require the dashes.
-_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ISO_DATE = re.compile(pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 FieldValue = Annotated[str, Field(max_length=MAX_FIELD_LENGTH)]
 
@@ -133,14 +140,11 @@ class ChatTurn(BaseModel):
     updates: NdaUpdates
 
 
-class ChatMessage(BaseModel):
-    """One message of the conversation."""
+class Message(TypedDict):
+    """One message of the conversation, in the shape the LLM API takes."""
 
-    role: Literal["user", "assistant"]
-    content: str = Field(
-        min_length=1,
-        max_length=4000,
-    )
+    role: Literal["system", "user", "assistant"]
+    content: str
 
 
 class ChatResult(BaseModel):
@@ -164,7 +168,7 @@ class ChatFailedError(ChatError):
 
 def chat(
     *,
-    messages: list[ChatMessage],
+    messages: list[Message],
     values: NdaFields,
     today: date,
 ) -> ChatResult:
@@ -185,15 +189,14 @@ def chat(
     if not environ.get("OPENAI_API_KEY"):
         raise ChatUnavailableError("OPENAI_API_KEY is not set")
 
-    system = {
-        "role": "system",
-        "content": build_system_prompt(
+    system = Message(
+        role="system",
+        content=build_system_prompt(
             values=values,
             today=today,
         ),
-    }
-    history = [message.model_dump() for message in messages]
-    content = _complete(messages=[system, *history])
+    )
+    content = _complete(messages=[system, *messages])
     try:
         turn = ChatTurn.model_validate_json(json_data=content)
     except ValidationError as error:
@@ -280,15 +283,22 @@ def sanitize(*, updates: NdaUpdates) -> dict[str, str]:
             continue
         if field == "effectiveDate" and not _is_iso_date(value=value):
             continue
-        if field.endswith("Years") and not _YEARS.match(value):
+        if field.endswith("Years") and not _YEARS.match(string=value):
             continue
         accepted[field] = value
     return accepted
 
 
 def _is_iso_date(*, value: str) -> bool:
-    """Tell whether a string is a real calendar date written as YYYY-MM-DD."""
-    if not _ISO_DATE.match(value):
+    """Tell whether a string is a real calendar date written as YYYY-MM-DD.
+
+    Args:
+        value: Candidate date.
+
+    Returns:
+        True if the value has that shape and names a real date.
+    """
+    if not _ISO_DATE.match(string=value):
         return False
     try:
         date.fromisoformat(value)
@@ -297,7 +307,7 @@ def _is_iso_date(*, value: str) -> bool:
     return True
 
 
-def _complete(*, messages: list[dict[str, str]]) -> str:
+def _complete(*, messages: list[Message]) -> str:
     """Call the LLM for a structured chat turn. Tests replace this function.
 
     Args:
@@ -323,4 +333,4 @@ def _complete(*, messages: list[dict[str, str]]) -> str:
     content = response.choices[0].message.content
     if not content:
         raise ChatFailedError("The LLM returned no content")
-    return str(content)
+    return content

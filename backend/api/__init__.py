@@ -10,6 +10,7 @@ from fastapi import (
 
 from api.schemas import (
     ChatRequest,
+    ChatResponse,
     HealthResponse,
 )
 from services import nda
@@ -32,7 +33,7 @@ async def health() -> HealthResponse:
 # A plain def: FastAPI runs it in a worker thread, so the blocking LLM call does not
 # hold up the event loop.
 @router.post(path="/chat")
-def chat(request: ChatRequest) -> nda.ChatResult:
+def chat(request: ChatRequest) -> ChatResponse:
     """Answer the user's latest message about their Mutual NDA.
 
     Args:
@@ -45,8 +46,14 @@ def chat(request: ChatRequest) -> nda.ChatResult:
         HTTPException: 503 if no OpenAI key is configured, 502 if the LLM fails.
     """
     try:
-        return nda.chat(
-            messages=request.messages,
+        result = nda.chat(
+            messages=[
+                nda.Message(
+                    role=message.role,
+                    content=message.content,
+                )
+                for message in request.messages
+            ],
             values=request.values,
             today=request.today,
         )
@@ -62,3 +69,7 @@ def chat(request: ChatRequest) -> nda.ChatResult:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI assistant could not answer. Try again.",
         ) from error
+    return ChatResponse(
+        reply=result.reply,
+        updates=result.updates,
+    )

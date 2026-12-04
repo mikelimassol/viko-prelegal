@@ -7,19 +7,23 @@ from types import SimpleNamespace
 import pytest
 
 from services import nda
-from tests.conftest import (
+from tests.helpers import (
     BLANK_VALUES,
     NO_UPDATES,
     turn_json,
 )
 
-TODAY = date(2026, 12, 3)
+TODAY = date(
+    year=2026,
+    month=12,
+    day=3,
+)
 CONVERSATION = [
-    nda.ChatMessage(
+    nda.Message(
         role="assistant",
         content="What is the NDA for?",
     ),
-    nda.ChatMessage(
+    nda.Message(
         role="user",
         content="Acme and Globex",
     ),
@@ -27,6 +31,7 @@ CONVERSATION = [
 
 
 def _chat() -> nda.ChatResult:
+    """Run one chat turn on a blank NDA."""
     return nda.chat(
         messages=CONVERSATION,
         values=nda.NdaFields(**BLANK_VALUES),
@@ -38,6 +43,7 @@ def _answer_with(
     monkeypatch: pytest.MonkeyPatch,
     content: str,
 ) -> None:
+    """Make the stubbed LLM return the given content."""
     monkeypatch.setattr(
         target=nda,
         name="_complete",
@@ -111,9 +117,9 @@ def test_chat_returns_reply_and_valid_updates(
     monkeypatch: pytest.MonkeyPatch,
     api_key: None,
 ) -> None:
-    prompts: list[list[dict[str, str]]] = []
+    prompts: list[list[nda.Message]] = []
 
-    def fake_complete(*, messages: list[dict[str, str]]) -> str:
+    def fake_complete(*, messages: list[nda.Message]) -> str:
         prompts.append(messages)
         return turn_json(
             reply=" Got it. ",

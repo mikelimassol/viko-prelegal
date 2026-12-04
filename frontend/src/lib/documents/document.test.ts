@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { resolveCatalog } from "./catalog";
 import { buildDocument } from "./document";
-import { documentValues, initialValues, pdfFileName, validate } from "./fields";
+import { documentValues, fieldName, initialValues, listNames, missingFields, pdfFileName, validate } from "./fields";
 import { loadDocuments } from "./load";
 import type { DocumentSpec, Fill, Values } from "./types";
 
@@ -130,6 +130,36 @@ describe("validate", () => {
 
   test("accepts an open-ended term", () => {
     expect(validate(nda, { ...completeNda, mndaTerm: "open" })).toEqual({});
+  });
+});
+
+describe("missingFields", () => {
+  test("lists what stops the download, in document order", () => {
+    const missing = missingFields(csa, { ...initialValues(csa, TODAY), fees: "$1", party2Name: "Bob" });
+    expect(missing.map((field) => fieldName(csa, field))).toEqual([
+      "Product",
+      "Subscription Period",
+      "Governing Law",
+      "Chosen Courts",
+      "Provider print name",
+      "Provider notice address",
+      "Customer notice address",
+    ]);
+  });
+
+  test("is empty for a complete document", () => {
+    expect(missingFields(nda, completeNda)).toEqual([]);
+  });
+});
+
+describe("listNames", () => {
+  test.each([
+    [[], ""],
+    [["A"], "A"],
+    [["A", "B"], "A and B"],
+    [["A", "B", "C"], "A, B and C"],
+  ])("lists %j as %j", (names, sentence) => {
+    expect(listNames(names)).toBe(sentence);
   });
 });
 

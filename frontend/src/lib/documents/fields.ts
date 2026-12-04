@@ -56,6 +56,22 @@ export function validate(document: DocumentSpec, values: Values): Record<string,
   return errors;
 }
 
+/** How the chat names a field, saying whose it is for party fields: "Customer notice address". */
+export function fieldName(document: DocumentSpec, field: FieldSpec): string {
+  return field.party ? `${document.parties[field.party.number - 1]} ${field.label.toLowerCase()}` : field.label;
+}
+
+/** The fields that stop the document being downloaded, in document order. */
+export function missingFields(document: DocumentSpec, values: Values): FieldSpec[] {
+  const errors = validate(document, values);
+  return document.fields.filter((field) => errors[field.id]);
+}
+
+/** Lists names in a sentence: "A", "A and B", "A, B and C". */
+export function listNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 /** Names the PDF after the document and the parties' companies (or signers). */
 export function pdfFileName(document: DocumentSpec, values: Values): string {
   const parties = [1, 2].map((n) => values[`party${n}Company`]?.trim() || values[`party${n}Name`] || "");

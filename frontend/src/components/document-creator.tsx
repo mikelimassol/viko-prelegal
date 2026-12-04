@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { buildDocument } from "@/lib/documents/document";
 import { documentValues, pdfFileName, validate } from "@/lib/documents/fields";
 import type { Clause, DocumentSpec, Values } from "@/lib/documents/types";
-import { DocumentChat } from "./document-chat";
+import { DocumentChat, type DocumentChatHandle } from "./document-chat";
 import { DocumentForm } from "./document-form";
 import { DocumentPreview } from "./document-preview";
 
@@ -26,6 +26,7 @@ export function DocumentCreator({ documents, terms }: Props) {
   const [activeField, setActiveField] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "creating" | "failed">("idle");
   const previewRef = useRef<HTMLElement>(null);
+  const chatRef = useRef<DocumentChatHandle>(null);
 
   const spec = documents.find((d) => d.id === documentId) ?? null;
   const values = useMemo(() => (spec ? documentValues(spec, today, answers) : {}), [spec, today, answers]);
@@ -68,15 +69,21 @@ export function DocumentCreator({ documents, terms }: Props) {
     });
   }
 
+  /** Opens the form at the first gap. */
+  function openForm() {
+    const firstInvalid = spec?.fields.find((field) => errors[field.id]);
+    flushSync(() => setMode("form"));
+    if (firstInvalid) document.getElementById(firstInvalid.id)?.focus();
+  }
+
   async function download(event?: FormEvent) {
     event?.preventDefault();
     if (!spec || !view) return;
-    setShowErrors(true);
-    const firstInvalid = spec.fields.find((field) => errors[field.id]);
-    if (firstInvalid) {
-      // The form shows what is missing, so open it before focusing the first gap.
-      flushSync(() => setMode("form"));
-      document.getElementById(firstInvalid.id)?.focus();
+    if (Object.keys(errors).length > 0) {
+      setShowErrors(true);
+      // In the chat, say what is missing there rather than leaving the conversation.
+      if (mode === "chat") chatRef.current?.remindMissing();
+      else openForm();
       return;
     }
 
@@ -118,6 +125,7 @@ export function DocumentCreator({ documents, terms }: Props) {
         </div>
 
         <DocumentChat
+          ref={chatRef}
           hidden={mode !== "chat"}
           documents={documents}
           spec={spec}
@@ -127,7 +135,7 @@ export function DocumentCreator({ documents, terms }: Props) {
           onChoose={choose}
           onAssistantChoose={chooseFromAssistant}
           onUpdates={applyChatUpdates}
-          onUseForm={() => setMode("form")}
+          onUseForm={openForm}
         />
         <form
           hidden={mode !== "form"}

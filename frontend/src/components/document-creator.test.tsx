@@ -205,15 +205,72 @@ test("starts with today's date", async () => {
   expect(preview().getByText(today)).toBeTruthy();
 });
 
-test("opens the form at what is missing instead of downloading an incomplete document", async () => {
+test("in the form, opens the first gap instead of downloading an incomplete document", async () => {
+  const user = setup();
+  await chooseInForm(user, "Mutual Non-Disclosure Agreement");
+  await user.click(screen.getByRole("button", { name: "Download PDF" }));
+  expect(screen.getByText("Enter a governing law")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByLabelText("Governing Law"));
+  expect(renderDocumentPdf).not.toHaveBeenCalled();
+});
+
+test("in the chat, says what is missing instead of leaving the conversation", async () => {
+  const requests = stubChat(turn("Who are the parties?"), turn("Thanks."));
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
+  await screen.findByText("Who are the parties?");
+  await user.click(screen.getByRole("button", { name: "Download PDF" }));
+
+  expect(screen.getByRole("button", { name: "chat" }).getAttribute("aria-pressed")).toBe("true");
+  expect(renderDocumentPdf).not.toHaveBeenCalled();
+  const reminder = within(screen.getByRole("log")).getByText(/^Before you can download the document, I still need the/);
+  expect(reminder.textContent).toContain(
+    "Governing Law, Jurisdiction, Party 1 print name, Party 1 notice address, Party 2 print name and Party 2 notice address. Let's start with the Governing Law.",
+  );
+
+  await user.type(screen.getByLabelText("Message"), "Delaware{Enter}");
+  await screen.findByText("Thanks.");
+  expect(requests[1].messages.at(-2)).toEqual({ role: "assistant", content: reminder.textContent!.replace(/^Assistant: /, "") });
+});
+
+test("offers the form after a download reminder, opened at the first gap", async () => {
   stubChat(turn("Who are the parties?"));
   const user = setup();
   await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
   await screen.findByText("Who are the parties?");
   await user.click(screen.getByRole("button", { name: "Download PDF" }));
+  await user.click(screen.getByRole("button", { name: "Fill in the form instead" }));
+
+  expect(screen.getByRole("button", { name: "form" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText("Enter a governing law")).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByLabelText("Governing Law"));
-  expect(renderDocumentPdf).not.toHaveBeenCalled();
+});
+
+test("shows what each reply filled in and what is still needed", async () => {
+  stubChat(
+    turn("Who are the parties?"),
+    turn("Noted. Who signs for Globex?", { governingLaw: "Delaware", party2Address: "bob@globex.test" }),
+  );
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Mutual Non-Disclosure Agreement" }));
+  await screen.findByText("Who are the parties?");
+  const log = within(screen.getByRole("log"));
+  expect(log.getByText(/^Still needed: Governing Law, Jurisdiction, Party 1 print name and 3 more$/)).toBeTruthy();
+
+  await user.type(screen.getByLabelText("Message"), "Delaware law; Globex notices to bob@globex.test{Enter}");
+  await screen.findByText("Noted. Who signs for Globex?");
+  expect(log.getByText("Filled in: Governing Law and Party 2 notice address")).toBeTruthy();
+  expect(log.getByText(/^Still needed: Jurisdiction, Party 1 print name, Party 1 notice address and 1 more$/)).toBeTruthy();
+});
+
+test("says when everything required is filled in", async () => {
+  stubChat(turn("All set."));
+  const user = setup();
+  await completeNda(user);
+  await user.click(screen.getByRole("button", { name: "chat" }));
+  await user.type(screen.getByLabelText("Message"), "Anything else?{Enter}");
+  await screen.findByText("All set.");
+  expect(within(screen.getByRole("log")).getByText(/All required details are filled in/)).toBeTruthy();
 });
 
 test("downloads the completed document", async () => {

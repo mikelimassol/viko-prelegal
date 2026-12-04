@@ -16,7 +16,7 @@ When instructed to build a feature:
 1. Use your Atlassian tools to read the feature instructions from Jira
 2. Develop the feature - do not skip any step from the feature-dev 7 step process
 3. Thoroughly test the feature with unit tests and integration tests and fix any issues
-4. If the change touches `backend/`, run the `python-api-reviewer` agent on the backend diff, fix everything it finds (record anything deliberately deferred in this file instead), and re-run the backend checks and tests
+4. If the change touches `backend/`, run the `python-reviewer` agent on the backend diff, fix everything it finds (record anything deliberately deferred in this file instead), and re-run the backend checks and tests
 5. Submit a PR using your github tools
 6. Update this file: move the ticket's row in [Implementation status](#implementation-status), summarise what was built, and add any decisions or gotchas from the conversation to [Decisions and local setup](#decisions-and-local-setup)
 
@@ -101,7 +101,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
-- **Project configuration:** `.claude/` holds the openai and alembic-migrations skills, the database and Python API rules, and the python-api-developer / python-api-reviewer agents.
+- **Project configuration:** `.claude/` holds the openai and alembic-migrations skills, the database and Python API rules, and the python-developer / python-reviewer agents.
 
 ## Decisions and local setup
 

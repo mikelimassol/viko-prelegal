@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api import router as api_router
 from repositories.database import create_db_engine
+from services.documents import documents
 
 FRONTEND_EXPORT = Path(__file__).resolve().parent.parent / "frontend" / "out"
 
@@ -69,7 +70,11 @@ def create_app(
 
     Raises:
         KeyError: If no database URL is given and ``DATABASE_URL`` is not set.
+        OSError: If the document catalog cannot be read.
+        pydantic.ValidationError: If the document catalog is invalid.
     """
+    # Read the catalog now, so a broken documents.json stops the app from starting.
+    documents()
     app = FastAPI(
         title="Prelegal",
         lifespan=_lifespan,

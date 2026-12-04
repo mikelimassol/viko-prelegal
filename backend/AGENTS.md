@@ -14,7 +14,7 @@ FastAPI app with PostgreSQL via SQLAlchemy 2.x and Alembic. `main.py` builds the
 ## Layout
 
 - `api/`: routes, Pydantic schemas (`schemas.py`), dependencies (`DbSession`).
-- `services/`: business logic (`nda.py`: LLM chat that fills in the Mutual NDA) and its models (`models.py`).
+- `services/`: business logic and its models (`models.py`). `documents.py` loads the document catalog from `../documents.json` (`/app/documents.json` in Docker); `chat.py` is the LLM chat that helps choose a document and fills in its fields (prompt, per-document turn schema, `sanitize`).
 - `exceptions.py`: common exceptions shared across packages, such as the chat errors a service raises and a route catches.
 - `repositories/`: models (`models.py`), engine and `session_scope` (`database.py`), per-feature data access.
 - `migrations/versions/`: Alembic migrations. `entrypoint.sh` runs `alembic upgrade head` before Uvicorn.

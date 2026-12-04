@@ -1,0 +1,423 @@
+{
+  "partyFields": [
+    {
+      "attribute": "Name",
+      "label": "Print Name",
+      "hint": "The person signing",
+      "description": "Name of the person signing for the {role}.",
+      "required": true
+    },
+    {
+      "attribute": "Title",
+      "label": "Title",
+      "description": "Job title of the person signing for the {role}.",
+      "required": false
+    },
+    {
+      "attribute": "Company",
+      "label": "Company",
+      "description": "Company name of the {role}.",
+      "required": false
+    },
+    {
+      "attribute": "Address",
+      "label": "Notice Address",
+      "hint": "Use either email or postal address",
+      "description": "Email or postal address for notices to the {role}.",
+      "required": true
+    }
+  ],
+  "fields": {
+    "agreement": {
+      "label": "Agreement",
+      "kind": "text",
+      "hint": "The existing agreement this document adds to",
+      "description": "The existing agreement between the parties that this document supplements, for example 'Cloud Service Agreement dated 2026-01-15'."
+    },
+    "effectiveDate": {
+      "label": "Effective Date",
+      "kind": "date",
+      "description": "Date the document takes effect.",
+      "default": "today"
+    },
+    "purpose": {
+      "label": "Purpose",
+      "kind": "multiline",
+      "hint": "How confidential information may be used",
+      "description": "How the parties may use Confidential Information, written as a full phrase like the default: 'Evaluating whether to enter into a business relationship with the other party.'",
+      "default": "Evaluating whether to enter into a business relationship with the other party."
+    },
+    "mndaTerm": {
+      "label": "MNDA Term",
+      "kind": "term",
+      "hint": "The length of this MNDA",
+      "description": "How long the NDA lasts from the Effective Date; 'open' means it continues until either party terminates it.",
+      "openLabel": "Continues until terminated in accordance with the terms of the MNDA",
+      "default": "1"
+    },
+    "confidentialityTerm": {
+      "label": "Term of Confidentiality",
+      "kind": "term",
+      "hint": "How long Confidential Information is protected",
+      "description": "How long Confidential Information stays protected from the Effective Date; 'open' means in perpetuity.",
+      "openLabel": "In perpetuity",
+      "default": "1"
+    },
+    "modifications": {
+      "label": "MNDA Modifications",
+      "kind": "multiline",
+      "hint": "Changes to the standard terms, if any",
+      "description": "Changes to the Common Paper standard terms, if any.",
+      "empty": "None."
+    },
+    "product": {
+      "label": "Product",
+      "kind": "multiline",
+      "hint": "The product or service the customer gets",
+      "description": "The product, cloud service or software the provider makes available, in a phrase or two."
+    },
+    "subscriptionPeriod": {
+      "label": "Subscription Period",
+      "kind": "text",
+      "hint": "Such as “12 months”",
+      "description": "How long the customer's subscription lasts, for example '12 months'."
+    },
+    "fees": {
+      "label": "Fees",
+      "kind": "multiline",
+      "hint": "Amounts and when they are billed",
+      "description": "What the customer pays and when, for example '$2,000 per month, billed annually in advance'. Write 'None' if there are no fees."
+    },
+    "technicalSupport": {
+      "label": "Technical Support",
+      "kind": "multiline",
+      "description": "The technical support the provider gives, for example 'Email support on business days, 9am-5pm Eastern'."
+    },
+    "nonRenewalNoticeDate": {
+      "label": "Non-Renewal Notice Date",
+      "kind": "text",
+      "hint": "Such as “30 days before the end of the Subscription Period”",
+      "description": "By when a party must give notice that it will not renew, for example '30 days before the end of the Subscription Period'."
+    },
+    "pilotPeriod": {
+      "label": "Pilot Period",
+      "kind": "text",
+      "hint": "Such as “90 days”",
+      "description": "How long the pilot lasts, for example '90 days from the Effective Date'."
+    },
+    "program": {
+      "label": "Program",
+      "kind": "multiline",
+      "hint": "The product and what the partner will do",
+      "description": "The design partner program: the product the partner gets early access to and the feedback or other help the partner gives."
+    },
+    "term": {
+      "label": "Term",
+      "kind": "text",
+      "hint": "Such as “6 months”",
+      "description": "How long the agreement lasts, for example '6 months from the Effective Date'."
+    },
+    "obligations": {
+      "label": "Obligations",
+      "kind": "multiline",
+      "hint": "What each partner will do",
+      "description": "What each party will do under the partnership, for example referrals, co-marketing or integrations."
+    },
+    "territory": {
+      "label": "Territory",
+      "kind": "text",
+      "description": "Where the partnership applies, for example 'North America'."
+    },
+    "paymentSchedule": {
+      "label": "Payment Schedule",
+      "kind": "text",
+      "description": "When payments between the partners are due, for example 'Quarterly, within 30 days of quarter end'."
+    },
+    "paymentProcess": {
+      "label": "Payment Process",
+      "kind": "text",
+      "description": "How payments are made, for example 'Invoice, paid by bank transfer within 30 days'."
+    },
+    "endDate": {
+      "label": "End Date",
+      "kind": "text",
+      "description": "When the agreement ends, as a date or a period such as '2 years from the Effective Date'."
+    },
+    "brandGuidelines": {
+      "label": "Brand Guidelines",
+      "kind": "text",
+      "description": "Where each party's brand guidelines can be found, or 'None'."
+    },
+    "services": {
+      "label": "Services",
+      "kind": "multiline",
+      "hint": "The services and deliverables of the first SOW",
+      "description": "The professional services the provider performs and the deliverables, as for a first statement of work."
+    },
+    "paymentPeriod": {
+      "label": "Payment Period",
+      "kind": "text",
+      "hint": "Such as “30 days from invoice”",
+      "description": "How long the customer has to pay an invoice, for example '30 days from receipt of invoice'."
+    },
+    "sowTerm": {
+      "label": "SOW Term",
+      "kind": "text",
+      "description": "How long each statement of work lasts if it does not say, for example 'Until the deliverables are accepted'."
+    },
+    "insuranceMinimums": {
+      "label": "Insurance Minimums",
+      "kind": "text",
+      "description": "Insurance the provider must carry, for example '$1,000,000 general liability'."
+    },
+    "permittedUses": {
+      "label": "Permitted Uses",
+      "kind": "text",
+      "description": "What the customer may use the software for, for example 'Internal business purposes'."
+    },
+    "licenseLimits": {
+      "label": "License Limits",
+      "kind": "text",
+      "description": "Limits on the licence, for example '50 named users' or 'one production server'."
+    },
+    "warrantyPeriod": {
+      "label": "Warranty Period",
+      "kind": "text",
+      "description": "How long the provider's software warranty lasts, for example '90 days from delivery'."
+    },
+    "generalCapAmount": {
+      "label": "General Cap Amount",
+      "kind": "text",
+      "hint": "The usual limit on each party's liability",
+      "description": "The general cap on each party's liability, for example 'the fees paid or payable in the 12 months before the claim' or '$100,000'."
+    },
+    "natureAndPurpose": {
+      "label": "Nature and Purpose of Processing",
+      "kind": "multiline",
+      "description": "Why and how the provider processes personal data for the customer, for example 'Hosting and support of the customer's CRM data'."
+    },
+    "categoriesOfPersonalData": {
+      "label": "Categories of Personal Data",
+      "kind": "multiline",
+      "description": "The kinds of personal data processed, for example 'names, email addresses, IP addresses'."
+    },
+    "categoriesOfDataSubjects": {
+      "label": "Categories of Data Subjects",
+      "kind": "multiline",
+      "description": "Whose personal data is processed, for example 'the customer's employees and end users'."
+    },
+    "durationOfProcessing": {
+      "label": "Duration of Processing",
+      "kind": "text",
+      "description": "How long processing lasts, for example 'For the term of the Agreement'."
+    },
+    "frequencyOfTransfer": {
+      "label": "Frequency of Transfer",
+      "kind": "text",
+      "description": "How often personal data is transferred, for example 'Continuous'."
+    },
+    "specialCategoryData": {
+      "label": "Special Category Data",
+      "kind": "text",
+      "description": "Any special category (sensitive) personal data processed, such as health data, or 'None'."
+    },
+    "approvedSubprocessors": {
+      "label": "Approved Subprocessors",
+      "kind": "multiline",
+      "description": "Subprocessors the customer approves, or where the list is published."
+    },
+    "securityPolicy": {
+      "label": "Security Policy",
+      "kind": "text",
+      "description": "The provider's security policy or where it is published."
+    },
+    "providerSecurityContact": {
+      "label": "Provider Security Contact",
+      "kind": "text",
+      "description": "Who to contact about security incidents, for example 'security@provider.com'."
+    },
+    "governingMemberState": {
+      "label": "Governing Member State",
+      "kind": "text",
+      "description": "The EU member state whose law governs the standard contractual clauses, for example 'Ireland'."
+    },
+    "targetUptime": {
+      "label": "Target Uptime",
+      "kind": "text",
+      "hint": "Such as “99.9%”",
+      "description": "The uptime the provider commits to each month, for example '99.9%'."
+    },
+    "targetResponseTime": {
+      "label": "Target Response Time",
+      "kind": "text",
+      "description": "How quickly the provider responds to support requests, for example '4 business hours'."
+    },
+    "supportChannel": {
+      "label": "Support Channel",
+      "kind": "text",
+      "description": "How the customer contacts support, for example 'support@provider.com'."
+    },
+    "uptimeCredit": {
+      "label": "Uptime Credit",
+      "kind": "text",
+      "description": "The service credit when uptime falls below target, for example '10% of monthly fees'."
+    },
+    "responseTimeCredit": {
+      "label": "Response Time Credit",
+      "kind": "text",
+      "description": "The service credit when response time targets are missed, for example '5% of monthly fees'."
+    },
+    "scheduledDowntime": {
+      "label": "Scheduled Downtime",
+      "kind": "text",
+      "description": "Planned maintenance that does not count against uptime, for example 'Sundays 2-4am UTC with 48 hours notice'."
+    },
+    "trainingData": {
+      "label": "Training Data",
+      "kind": "text",
+      "hint": "Leave blank if the provider may not train on customer data",
+      "description": "Customer data the provider may use to train AI models. Leave null unless the user allows training."
+    },
+    "trainingPurposes": {
+      "label": "Training Purposes",
+      "kind": "text",
+      "description": "What models trained on Training Data may be used for. Leave null unless the user allows training."
+    },
+    "trainingRestrictions": {
+      "label": "Training Restrictions",
+      "kind": "text",
+      "description": "Limits on training, for example 'De-identified data only'."
+    },
+    "improvementRestrictions": {
+      "label": "Improvement Restrictions",
+      "kind": "text",
+      "description": "Limits on using inputs and outputs to improve the AI system without training."
+    },
+    "breachNotificationPeriod": {
+      "label": "Breach Notification Period",
+      "kind": "text",
+      "hint": "Such as “10 days”",
+      "description": "How soon the provider must report a breach of protected health information, for example '10 business days'."
+    },
+    "limitations": {
+      "label": "Limitations",
+      "kind": "multiline",
+      "description": "Limits on how the provider may use or disclose protected health information beyond the standard terms, or 'None'."
+    },
+    "governingLaw": {
+      "label": "Governing Law",
+      "kind": "text",
+      "hint": "A US state, such as Delaware",
+      "description": "US state whose laws govern the agreement, for example 'Delaware'."
+    },
+    "jurisdiction": {
+      "label": "Chosen Courts",
+      "kind": "text",
+      "hint": "Such as “courts located in New Castle, DE”",
+      "description": "Courts for disputes, for example 'courts located in New Castle, DE'."
+    }
+  },
+  "documents": [
+    {
+      "id": "ai-addendum",
+      "name": "AI Addendum",
+      "description": "Supplements an existing agreement with terms for using AI services, including the handling of inputs and outputs.",
+      "template": "AI-Addendum.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["agreement", "effectiveDate", "trainingData", "trainingPurposes", "trainingRestrictions", "improvementRestrictions"],
+      "optional": ["trainingData", "trainingPurposes", "trainingRestrictions", "improvementRestrictions"]
+    },
+    {
+      "id": "baa",
+      "name": "Business Associate Agreement",
+      "description": "Sets out how a provider may use, disclose and safeguard protected health information (PHI) on a company's behalf.",
+      "template": "BAA.md",
+      "parties": ["Provider", "Company"],
+      "fields": ["agreement", "effectiveDate", "breachNotificationPeriod", "limitations"],
+      "optional": ["limitations"],
+      "labels": {"effectiveDate": "BAA Effective Date"}
+    },
+    {
+      "id": "csa",
+      "name": "Cloud Service Agreement",
+      "description": "Standard terms for selling and buying cloud software and SaaS products.",
+      "template": "CSA.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["effectiveDate", "product", "subscriptionPeriod", "fees", "technicalSupport", "nonRenewalNoticeDate", "generalCapAmount", "governingLaw", "jurisdiction"],
+      "optional": ["technicalSupport", "nonRenewalNoticeDate", "generalCapAmount"]
+    },
+    {
+      "id": "design-partner",
+      "name": "Design Partner Agreement",
+      "description": "Gives a partner early access to a product in exchange for feedback that helps the provider develop it.",
+      "template": "design-partner-agreement.md",
+      "parties": ["Provider", "Partner"],
+      "fields": ["effectiveDate", "program", "term", "fees", "governingLaw", "jurisdiction"],
+      "optional": ["fees"]
+    },
+    {
+      "id": "dpa",
+      "name": "Data Processing Agreement",
+      "description": "Governs how a provider processes personal data on a customer's behalf, as a processor or subprocessor.",
+      "template": "DPA.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["agreement", "effectiveDate", "natureAndPurpose", "categoriesOfPersonalData", "categoriesOfDataSubjects", "durationOfProcessing", "frequencyOfTransfer", "specialCategoryData", "approvedSubprocessors", "securityPolicy", "providerSecurityContact", "governingMemberState"],
+      "optional": ["frequencyOfTransfer", "specialCategoryData", "approvedSubprocessors", "securityPolicy", "providerSecurityContact", "governingMemberState"]
+    },
+    {
+      "id": "mutual-nda",
+      "name": "Mutual Non-Disclosure Agreement",
+      "description": "Standard terms under which two parties protect confidential information they share with each other.",
+      "template": "Mutual-NDA.md",
+      "parties": ["Party 1", "Party 2"],
+      "fields": ["purpose", "effectiveDate", "mndaTerm", "confidentialityTerm", "governingLaw", "jurisdiction", "modifications"],
+      "optional": ["modifications"],
+      "labels": {"jurisdiction": "Jurisdiction"}
+    },
+    {
+      "id": "partnership",
+      "name": "Partnership Agreement",
+      "description": "Terms for two parties cooperating as business partners, with obligations set out on a cover page.",
+      "template": "Partnership-Agreement.md",
+      "parties": ["Company", "Partner"],
+      "fields": ["effectiveDate", "obligations", "territory", "paymentSchedule", "paymentProcess", "endDate", "brandGuidelines", "generalCapAmount", "governingLaw", "jurisdiction"],
+      "optional": ["territory", "paymentSchedule", "paymentProcess", "endDate", "brandGuidelines", "generalCapAmount"]
+    },
+    {
+      "id": "pilot",
+      "name": "Pilot Agreement",
+      "description": "Lets a customer access and evaluate a product during a limited pilot period.",
+      "template": "Pilot-Agreement.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["effectiveDate", "product", "pilotPeriod", "fees", "generalCapAmount", "governingLaw", "jurisdiction"],
+      "optional": ["fees", "generalCapAmount"]
+    },
+    {
+      "id": "psa",
+      "name": "Professional Services Agreement",
+      "description": "Terms for a provider delivering professional services to a customer under statements of work (SOWs).",
+      "template": "psa.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["effectiveDate", "services", "fees", "paymentPeriod", "sowTerm", "insuranceMinimums", "generalCapAmount", "governingLaw", "jurisdiction"],
+      "optional": ["paymentPeriod", "sowTerm", "insuranceMinimums", "generalCapAmount"]
+    },
+    {
+      "id": "sla",
+      "name": "Service Level Agreement",
+      "description": "Sets service commitments such as uptime targets, for use with the Cloud Service Agreement.",
+      "template": "sla.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["agreement", "effectiveDate", "targetUptime", "targetResponseTime", "supportChannel", "uptimeCredit", "responseTimeCredit", "scheduledDowntime"],
+      "optional": ["targetResponseTime", "supportChannel", "uptimeCredit", "responseTimeCredit", "scheduledDowntime"]
+    },
+    {
+      "id": "software-license",
+      "name": "Software License Agreement",
+      "description": "Licenses software for a customer to install and use on systems it owns or controls.",
+      "template": "Software-License-Agreement.md",
+      "parties": ["Provider", "Customer"],
+      "fields": ["effectiveDate", "product", "subscriptionPeriod", "fees", "permittedUses", "licenseLimits", "warrantyPeriod", "generalCapAmount", "governingLaw", "jurisdiction"],
+      "optional": ["permittedUses", "licenseLimits", "warrantyPeriod", "generalCapAmount"]
+    }
+  ]
+}

@@ -1,117 +1,248 @@
-"""Data models for the Mutual NDA chat: field values, LLM output and results."""
+"""Data models for the drafting chat: document definitions, LLM output and results."""
 
 from typing import (
     Annotated,
+    Any,
     Literal,
+    Self,
     TypedDict,
 )
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
+    create_model,
+    model_validator,
 )
+from pydantic.alias_generators import to_camel
 
 MAX_FIELD_LENGTH = 2000
 
 FieldValue = Annotated[str, Field(max_length=MAX_FIELD_LENGTH)]
 
+# "term" holds a whole number of years from 1 to 99, or "open" for no fixed end.
+FieldKind = Literal["text", "multiline", "date", "term"]
 
-class NdaFields(BaseModel):
-    """Current NDA field values as the frontend holds them; empty is not provided."""
+# Party fields (party1Name, party2Address, ...) are generated for every document.
+PARTY_FIELD_PREFIX = "party"
 
-    purpose: FieldValue
-    effectiveDate: FieldValue
-    mndaTerm: FieldValue
-    mndaTermYears: FieldValue
-    confidentialityTerm: FieldValue
-    confidentialityTermYears: FieldValue
-    governingLaw: FieldValue
-    jurisdiction: FieldValue
-    modifications: FieldValue
-    party1Name: FieldValue
-    party1Title: FieldValue
-    party1Company: FieldValue
-    party1Address: FieldValue
-    party2Name: FieldValue
-    party2Title: FieldValue
-    party2Company: FieldValue
-    party2Address: FieldValue
+# A field default that stands for the user's local date.
+DEFAULT_TODAY = "today"
 
 
-class NdaUpdates(BaseModel):
-    """Field changes the model makes in one turn. Null leaves a field unchanged.
+class CamelModel(BaseModel):
+    """A model whose JSON uses camelCase names for its snake_case attributes.
+
+    APIs and documents.json use camelCase; subclasses accept either spelling and
+    always write camelCase.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        validate_by_name=True,
+        validate_by_alias=True,
+        serialize_by_alias=True,
+    )
+
+
+class PartyFieldDefinition(CamelModel):
+    """A detail every document asks for each party, such as the signer's name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attribute: str
+    label: str
+    # Says whose detail it is through "{role}", for example "the Customer (party 2)".
+    description: str
+    required: bool
+    hint: str | None = None
+
+
+class FieldDefinition(CamelModel):
+    """A field as documents.json defines it, shared by every document that uses it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    kind: FieldKind
+    description: str
+    default: str = ""
+    # Display settings that only the frontend reads.
+    hint: str | None = None
+    open_label: str | None = None
+    empty: str | None = None
+
+
+class DocumentDefinition(CamelModel):
+    """A document as documents.json lists it, referring to shared fields by id."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    description: str
+    template: str
+    parties: tuple[str, str]
+    fields: list[str]
+    optional: list[str] = []
+    labels: dict[str, str] = {}
+
+
+class Catalog(CamelModel):
+    """The whole of documents.json."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    party_fields: list[PartyFieldDefinition]
+    fields: dict[str, FieldDefinition]
+    documents: list[DocumentDefinition]
+
+    @model_validator(mode="after")
+    def _references_are_known(self) -> Self:
+        """Reject mistakes that would otherwise change documents silently.
+
+        Returns:
+            The catalog unchanged.
+
+        Raises:
+            ValueError: If two documents share an id, a shared field id would clash
+                with the generated party fields, or a document uses a field twice, uses
+                an undefined field, or makes optional or relabels a field it does not
+                use.
+        """
+        ids = [document.id for document in self.documents]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Document ids must be unique")
+        if clashing := [
+            field_id
+            for field_id in self.fields
+            if field_id.startswith(PARTY_FIELD_PREFIX)
+        ]:
+            raise ValueError(f"Field ids clash with party fields: {clashing}")
+        for document in self.documents:
+            if len(set(document.fields)) != len(document.fields):
+                raise ValueError(f"{document.id}: a field is listed twice")
+            unknown = set(document.fields) - set(self.fields)
+            stray = (set(document.optional) | set(document.labels)) - set(
+                document.fields
+            )
+            if unknown or stray:
+                raise ValueError(
+                    f"{document.id}: unknown fields {sorted(unknown | stray)}"
+                )
+        return self
+
+
+class FieldSpec(BaseModel):
+    """One field of one document, with that document's label and requirement."""
+
+    id: str
+    label: str
+    kind: FieldKind
+    description: str
+    required: bool
+    default: str
+    # The party a party field belongs to, such as "Provider"; None for key terms.
+    role: str | None = None
+
+
+class DocumentSpec(BaseModel):
+    """A document ready for the chat: its key terms followed by its party fields."""
+
+    id: str
+    name: str
+    description: str
+    parties: tuple[str, str]
+    fields: list[FieldSpec]
+
+
+class ChatTurn(BaseModel):
+    """The model's structured answer to one user message, before a document is chosen.
 
     No field has a default, so every property is required, as strict Structured
     Outputs demand.
     """
 
-    purpose: str | None = Field(
-        description=(
-            "How the parties may use Confidential Information, written as a full "
-            "phrase like the default: 'Evaluating whether to enter into a business "
-            "relationship with the other party.'"
-        ),
-    )
-    effectiveDate: str | None = Field(
-        description="Date the NDA takes effect, as YYYY-MM-DD.",
-    )
-    mndaTerm: Literal["fixed", "open"] | None = Field(
-        description=(
-            "'fixed': the NDA expires mndaTermYears after the effective date. "
-            "'open': it continues until either party terminates it."
-        ),
-    )
-    mndaTermYears: str | None = Field(
-        description=(
-            "Whole number of years from 1 to 99, as digits, when mndaTerm is 'fixed'."
-        ),
-    )
-    confidentialityTerm: Literal["fixed", "open"] | None = Field(
-        description=(
-            "'fixed': confidentiality lasts confidentialityTermYears from the "
-            "effective date. 'open': it lasts in perpetuity."
-        ),
-    )
-    confidentialityTermYears: str | None = Field(
-        description=(
-            "Whole number of years from 1 to 99, as digits, when confidentialityTerm "
-            "is 'fixed'."
-        ),
-    )
-    governingLaw: str | None = Field(
-        description="US state whose laws govern the NDA, for example 'Delaware'.",
-    )
-    jurisdiction: str | None = Field(
-        description=(
-            "Courts for disputes, for example 'courts located in New Castle, DE'."
-        ),
-    )
-    modifications: str | None = Field(
-        description="Changes to the Common Paper standard terms, if any.",
-    )
-    party1Name: str | None = Field(
-        description="Name of the person signing for party 1."
-    )
-    party1Title: str | None = Field(description="Job title of party 1's signer.")
-    party1Company: str | None = Field(description="Company of party 1.")
-    party1Address: str | None = Field(
-        description="Email or postal address for notices to party 1.",
-    )
-    party2Name: str | None = Field(
-        description="Name of the person signing for party 2."
-    )
-    party2Title: str | None = Field(description="Job title of party 2's signer.")
-    party2Company: str | None = Field(description="Company of party 2.")
-    party2Address: str | None = Field(
-        description="Email or postal address for notices to party 2.",
-    )
-
-
-class ChatTurn(BaseModel):
-    """The model's structured answer to one user message."""
-
     reply: str = Field(description="Your message to the user, in plain text.")
-    updates: NdaUpdates
+    document: str | None = Field(
+        description=(
+            "Id of the document to draft from now on, set only in the turn where the "
+            "user chooses or confirms a different document. Otherwise null."
+        ),
+    )
+
+
+class ChatTurnWithUpdates(ChatTurn):
+    """A turn about a chosen document. ``chat_turn_model`` narrows ``updates``."""
+
+    asking: str | None = Field(
+        description=(
+            "Id of the one field your reply asks the user about, or null if it asks "
+            "about none."
+        ),
+    )
+    updates: BaseModel
+
+
+_turn_models: dict[str, type[ChatTurnWithUpdates]] = {}
+
+
+def chat_turn_model(
+    *,
+    document: DocumentSpec | None,
+) -> type[ChatTurn]:
+    """Build (once per document) the Structured Outputs schema for a chat turn.
+
+    Args:
+        document: The document being drafted, or None while the user is choosing.
+
+    Returns:
+        ``ChatTurn`` without a document, otherwise a ``ChatTurnWithUpdates`` subclass
+        whose ``updates`` has one nullable, required property per field.
+    """
+    if document is None:
+        return ChatTurn
+    if document.id not in _turn_models:
+        fields: dict[str, Any] = {
+            field.id: (
+                str | None,
+                Field(description=_describe(field=field)),
+            )
+            for field in document.fields
+        }
+        updates = create_model(
+            "Updates",
+            **fields,
+        )
+        _turn_models[document.id] = create_model(
+            "ChatTurnWithUpdates",
+            __base__=ChatTurnWithUpdates,
+            updates=(
+                updates,
+                Field(description="Field changes in this turn. Null leaves a field."),
+            ),
+        )
+    return _turn_models[document.id]
+
+
+def _describe(*, field: FieldSpec) -> str:
+    """Describe a field to the model, adding the format that ``sanitize`` accepts.
+
+    Args:
+        field: The field, whose kind decides the required format.
+
+    Returns:
+        The field's description followed by its format, if it has one.
+    """
+    if field.kind == "date":
+        return f"{field.description} Write it as YYYY-MM-DD."
+    if field.kind == "term":
+        return (
+            f"{field.description} Write a whole number of years from 1 to 99 as "
+            "digits, or 'open' for no fixed end."
+        )
+    return field.description
 
 
 class Message(TypedDict):
@@ -122,7 +253,11 @@ class Message(TypedDict):
 
 
 class ChatResult(BaseModel):
-    """What the user sees after one turn: the reply and the fields it changed."""
+    """What the user sees after one turn: the reply, a document choice and changes."""
 
     reply: str
+    document: str | None
     updates: dict[str, str]
+    asking: str | None = Field(
+        description="The field the reply asks about, so the app can point to it.",
+    )

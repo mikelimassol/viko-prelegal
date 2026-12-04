@@ -5,7 +5,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from services.documents import (
+from services.catalog import (
     CATALOG_PATH,
     documents,
 )

@@ -2,26 +2,42 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { useAutosave, type SaveStatus } from "@/lib/documents/autosave";
+import { GREETING, type ChatEntry } from "@/lib/documents/chat";
 import { buildDocument } from "@/lib/documents/document";
 import { documentValues, fieldName, missingFields, pdfFileName, validate } from "@/lib/documents/fields";
+import { createDocument, type DocumentChanges, type SavedDocument } from "@/lib/documents/saved";
 import type { Clause, DocumentSpec, Values } from "@/lib/documents/types";
 import { DocumentChat, type DocumentChatHandle } from "./document-chat";
 import { DocumentForm } from "./document-form";
 import { DocumentPreview } from "./document-preview";
+import { buttonClass } from "./ui/button";
 
 type Props = {
   documents: DocumentSpec[];
   /** Each document's Standard Terms, by document id. */
   terms: Record<string, Clause[]>;
+  /** The draft to reopen; without it the editor starts a new one. */
+  saved?: SavedDocument;
+  /** Called with the id a new draft gets when it is first saved. */
+  onCreated?: (id: number) => void;
 };
 
-export function DocumentCreator({ documents, terms }: Props) {
-  // The page is prerendered, so today's date is only known in the browser.
-  const today = useSyncExternalStore(subscribeNever, todayIso, () => "");
+export function DocumentCreator({ documents, terms, saved, onCreated }: Props) {
+  // The page is prerendered, so today's date is only known in the browser. A reopened
+  // draft keeps the date it was started, so its "today" defaults do not move.
+  const localToday = useSyncExternalStore(subscribeNever, todayIso, () => "");
+  const today = saved?.createdOn ?? localToday;
   const [mode, setMode] = useState<"chat" | "form">("chat");
-  const [documentId, setDocumentId] = useState<string | null>(null);
+  const [documentId, setDocumentId] = useState<string | null>(saved?.documentType ?? null);
   // One set of answers for every document, so shared fields carry over on a switch.
-  const [answers, setAnswers] = useState<Values>({});
+  const [answers, setAnswers] = useState<Values>(saved?.answers ?? {});
+  const [entries, setEntries] = useState<ChatEntry[]>(saved?.messages.length ? saved.messages : [GREETING]);
+  // The saved draft, once there is one, and what the server holds for it.
+  const [draftId, setDraftId] = useState<number | null>(saved?.id ?? null);
+  const [stored, setStored] = useState<DocumentChanges | null>(saved ? changesOf(saved) : null);
+  const [createFailed, setCreateFailed] = useState(false);
+  const creating = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
   const [activeField, setActiveField] = useState<string | null>(null);
   // The field the assistant last asked about; pointed out until it has an answer.
@@ -42,6 +58,32 @@ export function DocumentCreator({ documents, terms }: Props) {
   const pendingField = askedField && askedField in values && !values[askedField].trim() ? askedField : null;
   // In the chat, the preview points to the field just asked about; in the form, to the focused one.
   const highlighted = activeField ?? (mode === "chat" ? pendingField : null);
+
+  // A draft is saved from the moment a document is chosen.
+  useEffect(() => {
+    if (draftId !== null || documentId === null || !today || creating.current) return;
+    creating.current = true;
+    createDocument(documentId, today).then(
+      (created) => {
+        setDraftId(created.id);
+        setStored(changesOf(created));
+        setCreateFailed(false);
+        onCreated?.(created.id);
+      },
+      () => {
+        // The next change tries again.
+        creating.current = false;
+        setCreateFailed(true);
+      },
+    );
+  }, [draftId, documentId, today, answers, onCreated]);
+
+  const changes = useMemo(
+    () => ({ documentType: documentId ?? "", answers, messages: entries }),
+    [documentId, answers, entries],
+  );
+  const autosave = useAutosave(draftId, changes, stored);
+  const saveStatus: SaveStatus | null = createFailed ? "failed" : documentId === null ? null : draftId === null ? "saving" : autosave;
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -107,26 +149,29 @@ export function DocumentCreator({ documents, terms }: Props) {
   return (
     <main className="lg:grid lg:h-full lg:grid-cols-[minmax(24rem,30rem)_1fr]">
       <div className="flex flex-col lg:min-h-0">
-        <div className="px-6 pt-10 pb-4 sm:px-10">
-          <h1 className="text-3xl leading-tight font-semibold text-balance">
+        <div className="px-6 pt-8 pb-4 sm:px-10">
+          <h1 className="text-3xl leading-tight font-semibold text-balance text-brand-navy">
             {spec ? `Draft a ${spec.name}` : "Draft a legal document"}
           </h1>
           <p className="mt-3 text-muted">
-            Chat with the assistant or fill in the form. The document updates as you go. Chat
-            messages are sent to our AI provider; nothing is saved.
+            Chat with the assistant or fill in the form, and the document updates as you go. Chat
+            messages are sent to our AI provider.
           </p>
-          <div role="group" aria-label="How to fill in the document" className="mt-6 inline-flex rounded border border-field bg-white p-1">
-            {(["chat", "form"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={mode === option}
-                onClick={option === "form" ? openForm : () => setMode("chat")}
-                className="rounded px-4 py-1.5 font-semibold capitalize aria-pressed:bg-desk aria-pressed:text-white"
-              >
-                {option}
-              </button>
-            ))}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="How to fill in the document" className="inline-flex rounded-md border border-line bg-white p-1">
+              {(["chat", "form"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={mode === option}
+                  onClick={option === "form" ? openForm : () => setMode("chat")}
+                  className="rounded px-4 py-1.5 font-semibold text-brand-navy capitalize aria-pressed:bg-brand-navy aria-pressed:text-white"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            {saveStatus && <SaveIndicator status={saveStatus} />}
           </div>
         </div>
 
@@ -135,6 +180,8 @@ export function DocumentCreator({ documents, terms }: Props) {
           hidden={mode !== "chat"}
           documents={documents}
           spec={spec}
+          entries={entries}
+          onEntriesChange={setEntries}
           answers={answers}
           missing={spec ? missing.map((field) => fieldName(spec, field)) : []}
           today={today}
@@ -150,14 +197,14 @@ export function DocumentCreator({ documents, terms }: Props) {
           onSubmit={download}
           className="px-6 pt-4 pb-10 sm:px-10 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
         >
-          <label htmlFor="document-choice" className="text-xl font-semibold">
+          <label htmlFor="document-choice" className="text-xl font-semibold text-brand-navy">
             Document
           </label>
           <select
             id="document-choice"
             value={documentId ?? ""}
             onChange={(event) => choose(event.target.value)}
-            className="mt-2 mb-10 block w-full rounded border border-field bg-white px-3 py-2 text-base text-black"
+            className="mt-2 mb-10 block w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink"
           >
             <option value="" disabled>
               Choose a document…
@@ -181,7 +228,7 @@ export function DocumentCreator({ documents, terms }: Props) {
         </form>
 
         {spec && (
-          <div className="sticky bottom-0 border-t border-field bg-form px-6 py-4 sm:px-10">
+          <div className="sticky bottom-0 border-t border-line bg-canvas px-6 py-4 sm:px-10">
             {status === "failed" && (
               <p role="alert" className="mb-3 text-sm text-error">
                 The PDF could not be created. Check your connection and try again.
@@ -191,7 +238,7 @@ export function DocumentCreator({ documents, terms }: Props) {
               type="button"
               onClick={() => void download()}
               disabled={status === "creating"}
-              className="w-full rounded bg-desk px-4 py-3 font-semibold text-white hover:bg-desk-dark disabled:opacity-60"
+              className={buttonClass("submit", "w-full py-3")}
             >
               {status === "creating" ? "Creating PDF…" : "Download PDF"}
             </button>
@@ -208,9 +255,9 @@ export function DocumentCreator({ documents, terms }: Props) {
         {view ? (
           <DocumentPreview view={view} activeField={highlighted} />
         ) : (
-          <div className="mx-auto max-w-[46rem] rounded bg-white/10 px-6 py-16 text-center text-white">
-            <p className="text-xl font-semibold">Your document will appear here</p>
-            <p className="mt-2 text-white/80">
+          <div className="mx-auto max-w-[46rem] rounded-lg border-2 border-dashed border-line px-6 py-16 text-center">
+            <p className="text-xl font-semibold text-brand-navy">Your document will appear here</p>
+            <p className="mt-2 text-muted">
               Choose one of {documents.length} Common Paper agreements in the chat or the form.
             </p>
           </div>
@@ -218,6 +265,25 @@ export function DocumentCreator({ documents, terms }: Props) {
       </section>
     </main>
   );
+}
+
+const SAVE_MESSAGES: Record<SaveStatus, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  failed: "Not saved. Check your connection.",
+};
+
+function SaveIndicator({ status }: { status: SaveStatus }) {
+  return (
+    <p role="status" className={`text-sm ${status === "failed" ? "text-error" : "text-muted"}`}>
+      {status === "saved" && <span aria-hidden="true">✓ </span>}
+      {SAVE_MESSAGES[status]}
+    </p>
+  );
+}
+
+function changesOf(document: SavedDocument): DocumentChanges {
+  return { documentType: document.documentType, answers: document.answers, messages: document.messages };
 }
 
 function subscribeNever() {

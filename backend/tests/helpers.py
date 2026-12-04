@@ -1,14 +1,46 @@
 """Values and builders shared by the backend tests."""
 
 import json
+from typing import Any
 
-from services.documents import documents
+from fastapi.testclient import TestClient
+
+from services.catalog import documents
+from services.models import Account
 
 # The engine connects lazily and the API routes under test never open a session,
 # so no PostgreSQL server is needed.
 UNUSED_DATABASE_URL = "postgresql+psycopg://unused:unused@127.0.0.1:1/unused"
 
 NDA = "mutual-nda"
+
+ACCOUNT = Account(
+    id=1,
+    name="Ada Lovelace",
+    email="ada@example.com",
+)
+
+PASSWORD = "correct horse battery"
+
+
+class FakeClock:
+    """A clock that tests move by hand.
+
+    Attributes:
+        now: The time it reads, in seconds.
+    """
+
+    def __init__(self) -> None:
+        """Start at an arbitrary time."""
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        """Read the clock.
+
+        Returns:
+            The current fake time.
+        """
+        return self.now
 
 
 def blank_values(document_id: str = NDA) -> dict[str, str]:
@@ -54,3 +86,47 @@ def turn_json(
             **updates,
         }
     return json.dumps(obj=answer)
+
+
+def sign_up(
+    client: TestClient,
+    email: str = "ada@example.com",
+    name: str = "Ada Lovelace",
+) -> dict[str, Any]:
+    """Create an account through the API, leaving the client signed in.
+
+    Args:
+        client: The client, which keeps the session cookie.
+        email: The account's email.
+        name: The account's name.
+
+    Returns:
+        The account the API returned.
+    """
+    response = client.post(
+        url="/api/auth/sign-up",
+        json={"name": name, "email": email, "password": PASSWORD},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def create_draft(
+    client: TestClient,
+    document_type: str = NDA,
+) -> dict[str, Any]:
+    """Start a draft through the API as the signed-in user.
+
+    Args:
+        client: A signed-in client.
+        document_type: The document to draft.
+
+    Returns:
+        The draft the API returned.
+    """
+    response = client.post(
+        url="/api/documents",
+        json={"documentType": document_type, "createdOn": "2026-12-04"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()

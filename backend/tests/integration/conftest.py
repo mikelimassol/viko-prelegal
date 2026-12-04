@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from testcontainers.community.postgres import PostgresContainer
 
+from main import create_app
 from repositories.database import create_db_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -69,3 +71,18 @@ def engine(
             config=alembic_config,
             revision="base",
         )
+
+
+@pytest.fixture
+def client(
+    engine: Engine,
+    database_url: str,
+    tmp_path: Path,
+) -> Iterator[TestClient]:
+    """A client of the whole app on the migrated test database."""
+    app = create_app(
+        frontend_export=tmp_path,
+        database_url=database_url,
+    )
+    with TestClient(app=app) as test_client:
+        yield test_client

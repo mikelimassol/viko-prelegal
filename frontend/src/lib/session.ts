@@ -1,62 +1,72 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { api, onUnauthorized } from "./api";
 
-// Placeholder sign-in until real authentication exists: the signed-in email lives in
-// sessionStorage, so it lasts for the browser tab and nothing is checked.
-const KEY = "prelegal.session";
+export type Account = { id: number; name: string; email: string };
 
-export type Session = { email: string };
+/** `undefined` while unknown (before the first check), `null` when signed out. */
+type State = Account | null | undefined;
 
+let state: State;
+let checking: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
-function notify() {
+function set(next: State) {
+  state = next;
   listeners.forEach((listener) => listener());
 }
 
+// Any 401 from the API means the session ended, for example after it expired.
+onUnauthorized(() => set(null));
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
+  return () => listeners.delete(listener);
+}
+
+/** Asks the server who is signed in, once per page load. */
+export function checkSession(): Promise<void> {
+  // An answer that arrives after a sign-in or sign-out is out of date, so it only
+  // counts while nothing is known yet; quiet401 keeps it from signing anyone out.
+  const settle = (next: State) => {
+    if (state === undefined) set(next);
   };
+  checking ??= api<Account>("/api/auth/me", { quiet401: true }).then(settle, () => settle(null));
+  return checking;
 }
 
-export function parseSession(raw: string | null): Session | null {
-  if (!raw) return null;
+async function authenticate(path: string, json: Record<string, string>): Promise<Account> {
+  const account = await api<Account>(path, { method: "POST", json });
+  set(account);
+  return account;
+}
+
+export function signIn(email: string, password: string): Promise<Account> {
+  return authenticate("/api/auth/sign-in", { email, password });
+}
+
+export function signUp(name: string, email: string, password: string): Promise<Account> {
+  return authenticate("/api/auth/sign-up", { name, email, password });
+}
+
+export async function signOut(): Promise<void> {
   try {
-    const value: unknown = JSON.parse(raw);
-    if (typeof value === "object" && value !== null && "email" in value && typeof value.email === "string") {
-      return { email: value.email };
-    }
-  } catch {
-    // Treat unreadable storage as signed out.
+    await api("/api/auth/sign-out", { method: "POST" });
+  } finally {
+    set(null);
   }
-  return null;
 }
 
-export function getSession(): Session | null {
-  return parseSession(sessionStorage.getItem(KEY));
-}
-
-export function signIn(email: string) {
-  sessionStorage.setItem(KEY, JSON.stringify({ email } satisfies Session));
-  notify();
-}
-
-export function signOut() {
-  sessionStorage.removeItem(KEY);
-  notify();
+/** For tests: forget what is known, as on a fresh page load. */
+export function resetSession() {
+  checking = null;
+  state = undefined;
 }
 
 /**
- * The current session, or `undefined` while it is unknown (prerendering and the first
- * client render), so prerendered HTML and hydration always match.
+ * The signed-in account, `null` when signed out, or `undefined` while unknown
+ * (prerendering, and until the server answers), so prerendered HTML always matches.
  */
-export function useSession(): Session | null | undefined {
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => sessionStorage.getItem(KEY),
-    () => undefined,
-  );
-  return useMemo(() => (raw === undefined ? undefined : parseSession(raw)), [raw]);
+export function useSession(): State {
+  useEffect(() => void checkSession(), []);
+  return useSyncExternalStore(subscribe, () => state, () => undefined);
 }

@@ -1,9 +1,21 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
-import { ChatError, GREETING, chooseMessage, sendChat, type ChatMessage } from "@/lib/documents/chat";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type KeyboardEvent,
+  type Ref,
+  type SetStateAction,
+} from "react";
+import { ChatError, chooseMessage, sendChat, type ChatEntry } from "@/lib/documents/chat";
 import { fieldName, listNames } from "@/lib/documents/fields";
+
 import type { DocumentSpec, Values } from "@/lib/documents/types";
+import { buttonClass } from "./ui/button";
 
 /** What the creator can ask of the chat. */
 export type DocumentChatHandle = {
@@ -11,19 +23,14 @@ export type DocumentChatHandle = {
   remindMissing: () => void;
 };
 
-/** A message as the chat shows it, with what the app knows about it. */
-type Entry = ChatMessage & {
-  /** For an assistant reply: the fields it filled in, as the chat names them. */
-  filled?: string[];
-  /** For a download reminder written by the app, not the assistant. */
-  reminder?: boolean;
-};
-
 type Props = {
   ref?: Ref<DocumentChatHandle>;
   documents: DocumentSpec[];
   /** The document being drafted, or null while the user is choosing. */
   spec: DocumentSpec | null;
+  /** The conversation, which the creator keeps so it can be saved and reopened. */
+  entries: ChatEntry[];
+  onEntriesChange: Dispatch<SetStateAction<ChatEntry[]>>;
   /** Every answer the user has given, by field id, for any document. */
   answers: Values;
   /** The fields that stop the download, named as the chat names them. */
@@ -44,10 +51,10 @@ type Props = {
 /** How many missing fields the status line names before summarising the rest. */
 const SHOWN_MISSING = 3;
 
-/** Kept mounted while hidden, so the conversation survives switching to the form. */
+/** Kept mounted while hidden, so a reply that arrives while the form is open still lands. */
 export function DocumentChat(props: Props) {
   const { ref, documents, spec, answers, missing, today, onChoose, onAssistantChoose, onUpdates, onAsking, onUseForm, hidden } = props;
-  const [entries, setEntries] = useState<Entry[]>([GREETING]);
+  const { entries, onEntriesChange: setEntries } = props;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ChatError | null>(null);
@@ -74,7 +81,7 @@ export function DocumentChat(props: Props) {
   }, [entries, sending, failure]);
 
   /** `documentId` is passed when the user has just picked a document. */
-  async function send(history: Entry[], documentId = spec?.id ?? null) {
+  async function send(history: ChatEntry[], documentId = spec?.id ?? null) {
     const basedOn = answers;
     setSending(true);
     setFailure(null);
@@ -103,7 +110,7 @@ export function DocumentChat(props: Props) {
   }
 
   function say(content: string) {
-    const history: Entry[] = [...entries, { role: "user", content }];
+    const history: ChatEntry[] = [...entries, { role: "user", content }];
     setEntries(history);
     return history;
   }
@@ -151,14 +158,14 @@ export function DocumentChat(props: Props) {
               className={
                 entry.role === "user"
                   ? "rounded-lg bg-brand-blue px-4 py-2 whitespace-pre-wrap text-white"
-                  : "rounded-lg border border-field bg-white px-4 py-2 whitespace-pre-wrap"
+                  : "rounded-lg border border-line bg-white px-4 py-2 whitespace-pre-wrap"
               }
             >
               <span className="sr-only">{entry.role === "user" ? "You: " : "Assistant: "}</span>
               {entry.content}
             </p>
             {entry.filled && entry.filled.length > 0 && (
-              <p className="mt-1 px-1 text-xs text-desk">
+              <p className="mt-1 px-1 text-xs text-success">
                 <span aria-hidden="true">✓ </span>Filled in: {listNames(entry.filled)}
               </p>
             )}
@@ -174,13 +181,13 @@ export function DocumentChat(props: Props) {
                   : listNames(missing)}
               </p>
             ) : (
-              <p className="font-semibold text-desk">All required details are filled in. You can download the document.</p>
+              <p className="font-semibold text-success">All required details are filled in. You can download the document.</p>
             )}
             {last.reminder && (
               <button
                 type="button"
                 onClick={onUseForm}
-                className="mt-2 rounded border border-desk px-3 py-1 text-sm font-semibold text-desk hover:bg-white"
+                className={buttonClass("secondary", "mt-2 px-3 py-1 text-sm")}
               >
                 Fill in the form instead
               </button>
@@ -197,7 +204,7 @@ export function DocumentChat(props: Props) {
                   aria-describedby={`${choice.id}-description`}
                   disabled={sending}
                   onClick={() => choose(choice)}
-                  className="h-full w-full rounded border border-brand-blue bg-white px-3 py-2 text-left text-sm hover:bg-brand-blue/10 disabled:opacity-50"
+                  className="h-full w-full rounded-md border border-line bg-white px-3 py-2 text-left text-sm hover:border-brand-blue hover:bg-brand-blue/5 disabled:opacity-50"
                 >
                   <span className="block font-semibold text-brand-navy">{choice.name}</span>
                   <span id={`${choice.id}-description`} className="mt-0.5 block text-xs text-muted">{choice.description}</span>
@@ -217,7 +224,7 @@ export function DocumentChat(props: Props) {
             <button
               type="button"
               onClick={failure.unavailable ? onUseForm : retry}
-              className="mt-2 rounded border border-error px-3 py-1 font-semibold hover:bg-white"
+              className="mt-2 rounded-md border border-error px-3 py-1 font-semibold hover:bg-white"
             >
               {failure.unavailable ? "Use the form" : "Retry"}
             </button>
@@ -236,12 +243,12 @@ export function DocumentChat(props: Props) {
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={sendOnEnter}
           placeholder={spec ? "Type your answer…" : "Choose a document or describe what you need…"}
-          className="block flex-1 resize-none rounded border border-field bg-white px-3 py-2 text-base text-black"
+          className="block flex-1 resize-none rounded-md border border-line bg-white px-3 py-2 text-base text-ink focus:border-brand-blue"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
-          className="rounded bg-brand-purple px-4 py-2 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          className={buttonClass("submit")}
         >
           Send
         </button>

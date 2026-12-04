@@ -16,8 +16,9 @@ When instructed to build a feature:
 1. Use your Atlassian tools to read the feature instructions from Jira
 2. Develop the feature - do not skip any step from the feature-dev 7 step process
 3. Thoroughly test the feature with unit tests and integration tests and fix any issues
-4. Submit a PR using your github tools
-5. Update this file: move the ticket's row in [Implementation status](#implementation-status), summarise what was built, and add any decisions or gotchas from the conversation to [Decisions and local setup](#decisions-and-local-setup)
+4. If the change touches `backend/`, run the `python-api-reviewer` agent on the backend diff, fix everything it finds (record anything deliberately deferred in this file instead), and re-run the backend checks and tests
+5. Submit a PR using your github tools
+6. Update this file: move the ticket's row in [Implementation status](#implementation-status), summarise what was built, and add any decisions or gotchas from the conversation to [Decisions and local setup](#decisions-and-local-setup)
 
 ## AI design
 

@@ -1,9 +1,11 @@
-# Build context is the repo root: the frontend build reads ../templates.
+# Build context is the repo root: the frontend build reads ../templates and
+# ../documents.json, and the backend reads /app/documents.json.
 FROM node:26.13.1-trixie-slim AS frontend-build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY templates/ /build/templates/
+COPY documents.json /build/documents.json
 COPY frontend/ ./
 RUN npm run build
 
@@ -12,6 +14,7 @@ RUN useradd --system --no-create-home --uid 10001 app
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev
+COPY documents.json /app/documents.json
 COPY backend/main.py backend/exceptions.py backend/alembic.ini backend/entrypoint.sh ./
 COPY backend/api/ ./api/
 COPY backend/repositories/ ./repositories/

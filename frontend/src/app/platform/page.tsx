@@ -1,24 +1,17 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type { Metadata } from "next";
 import { AuthGate } from "@/components/auth-gate";
-import { NdaCreator } from "@/components/nda-creator";
+import { DocumentCreator } from "@/components/document-creator";
 import { PlatformShell } from "@/components/platform-shell";
-import { parseMndaTemplate } from "@/lib/mnda/template";
+import { loadDocuments } from "@/lib/documents/load";
 
-export const metadata: Metadata = { title: "Mutual NDA creator · Prelegal" };
-
-const templatesDir = path.join(process.cwd(), "..", "templates");
+export const metadata: Metadata = { title: "Draft a document · Prelegal" };
 
 export default function PlatformPage() {
-  const template = parseMndaTemplate(
-    readFileSync(path.join(templatesDir, "Mutual-NDA-coverpage.md"), "utf8"),
-    readFileSync(path.join(templatesDir, "Mutual-NDA.md"), "utf8"),
-  );
+  const { documents, terms } = loadDocuments();
   return (
     <AuthGate>
       <PlatformShell>
-        <NdaCreator template={template} />
+        <DocumentCreator documents={documents} terms={terms} />
       </PlatformShell>
     </AuthGate>
   );

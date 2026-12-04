@@ -9,5 +9,6 @@ The general rules for Python code are in the user-level `~/.claude/rules/python-
 
 - The Python project is `backend/` (a uv project, FastAPI, Python 3.14). Run checks from there.
 - Common exceptions shared across packages live in `backend/exceptions.py`; service models in `backend/services/models.py`.
-- Stub OpenAI at the provider boundary (`services.nda._complete` or `services.nda.completion`); no test calls OpenAI.
+- The documents and their fields come from the repo-root `documents.json`, shared with the frontend and loaded by `services/documents.py` (`/app/documents.json` in Docker). Add or change a document there, not in code.
+- Stub OpenAI at the provider boundary (`services.chat._complete` or `services.chat.completion`); no test calls OpenAI.
 - Persistence follows [database.md](database.md) and the user-level database rule; integration tests cover their guarantees against PostgreSQL.

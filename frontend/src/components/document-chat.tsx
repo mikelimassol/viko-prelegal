@@ -1,20 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ChatError, GREETING, sendChat, type ChatMessage } from "@/lib/mnda/chat";
-import type { NdaValues } from "@/lib/mnda/types";
+import { ChatError, GREETING, chooseMessage, sendChat, type ChatMessage } from "@/lib/documents/chat";
+import type { DocumentSpec, Values } from "@/lib/documents/types";
 
 type Props = {
-  values: NdaValues;
+  documents: DocumentSpec[];
+  /** The document being drafted, or null while the user is choosing. */
+  spec: DocumentSpec | null;
+  values: Values;
+  /** A document's values as they will be once it is chosen, defaults included. */
+  valuesFor: (id: string) => Values;
   today: string;
+  /** Called when the user picks a document from the list. */
+  onChoose: (id: string) => void;
+  /** Called when the assistant chose `id` in reply to a message sent while drafting `sentFrom`. */
+  onAssistantChoose: (id: string, sentFrom: string | null) => void;
   /** Called with the assistant's changes and the values they were based on. */
-  onUpdates: (updates: Partial<NdaValues>, basedOn: NdaValues) => void;
+  onUpdates: (updates: Values, basedOn: Values) => void;
   onUseForm: () => void;
   hidden: boolean;
 };
 
 /** Kept mounted while hidden, so the conversation survives switching to the form. */
-export function NdaChat({ values, today, onUpdates, onUseForm, hidden }: Props) {
+export function DocumentChat(props: Props) {
+  const { documents, spec, values, valuesFor, today, onChoose, onAssistantChoose, onUpdates, onUseForm, hidden } = props;
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -23,16 +33,19 @@ export function NdaChat({ values, today, onUpdates, onUseForm, hidden }: Props) 
 
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    // Before the first message, stay at the top so the greeting and list both show.
+    if (log && messages.length > 1) log.scrollTop = log.scrollHeight;
   }, [messages, sending, failure]);
 
-  async function send(history: ChatMessage[]) {
+  /** `documentId` and `basedOn` are passed when the user has just picked a document. */
+  async function send(history: ChatMessage[], documentId = spec?.id ?? null, basedOn = values) {
     setSending(true);
     setFailure(null);
     try {
-      const turn = await sendChat({ messages: history, values, today });
+      const turn = await sendChat({ messages: history, document: documentId, values: basedOn, today });
       setMessages([...history, { role: "assistant", content: turn.reply }]);
-      onUpdates(turn.updates, values);
+      onUpdates(turn.updates, basedOn);
+      if (turn.document) onAssistantChoose(turn.document, documentId);
     } catch (error) {
       if (!(error instanceof ChatError)) throw error;
       setFailure(error);
@@ -41,14 +54,24 @@ export function NdaChat({ values, today, onUpdates, onUseForm, hidden }: Props) 
     }
   }
 
+  function say(content: string) {
+    const history: ChatMessage[] = [...messages, { role: "user", content }];
+    setMessages(history);
+    return history;
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
     if (!content || sending) return;
-    const history: ChatMessage[] = [...messages, { role: "user", content }];
-    setMessages(history);
     setDraft("");
-    void send(history);
+    void send(say(content));
+  }
+
+  function choose(choice: DocumentSpec) {
+    onChoose(choice.id);
+    // The chosen document is not rendered yet, so work out the values it will show.
+    void send(say(chooseMessage(choice.name)), choice.id, valuesFor(choice.id));
   }
 
   function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -79,6 +102,25 @@ export function NdaChat({ values, today, onUpdates, onUseForm, hidden }: Props) 
             {message.content}
           </p>
         ))}
+        {!spec && messages.length === 1 && (
+          <ul aria-label="Available documents" className="mr-10 grid gap-2 sm:grid-cols-2">
+            {documents.map((choice) => (
+              <li key={choice.id}>
+                <button
+                  type="button"
+                  aria-label={choice.name}
+                  aria-describedby={`${choice.id}-description`}
+                  disabled={sending}
+                  onClick={() => choose(choice)}
+                  className="h-full w-full rounded border border-brand-blue bg-white px-3 py-2 text-left text-sm hover:bg-brand-blue/10 disabled:opacity-50"
+                >
+                  <span className="block font-semibold text-brand-navy">{choice.name}</span>
+                  <span id={`${choice.id}-description`} className="mt-0.5 block text-xs text-muted">{choice.description}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {sending && (
           <p role="status" className="mr-10 text-muted">
             Assistant is typing…
@@ -108,7 +150,7 @@ export function NdaChat({ values, today, onUpdates, onUseForm, hidden }: Props) 
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={sendOnEnter}
-          placeholder="Type your answer…"
+          placeholder={spec ? "Type your answer…" : "Choose a document or describe what you need…"}
           className="block flex-1 resize-none rounded border border-field bg-white px-3 py-2 text-base text-black"
         />
         <button

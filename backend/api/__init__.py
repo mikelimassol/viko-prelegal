@@ -17,7 +17,8 @@ from exceptions import (
     ChatFailedError,
     ChatUnavailableError,
 )
-from services import nda
+from services import chat
+from services.documents import documents
 from services.models import Message
 
 logger = logging.getLogger(__name__)
@@ -38,20 +39,22 @@ async def health() -> HealthResponse:
 # A plain def: FastAPI runs it in a worker thread, so the blocking LLM call does not
 # hold up the event loop.
 @router.post(path="/chat")
-def chat(request: ChatRequest) -> ChatResponse:
-    """Answer the user's latest message about their Mutual NDA.
+def post_chat(request: ChatRequest) -> ChatResponse:
+    """Answer the user's latest message about the document they are drafting.
 
     Args:
-        request: Conversation, current field values and the user's local date.
+        request: Conversation, chosen document, current field values and the user's
+            local date.
 
     Returns:
-        The assistant's reply and the field values it changed.
+        The assistant's reply, the document the user chose if it changed, and the
+        field values it changed.
 
     Raises:
         HTTPException: 503 if no OpenAI key is configured, 502 if the LLM fails.
     """
     try:
-        result = nda.chat(
+        result = chat.reply(
             messages=[
                 Message(
                     role=message.role,
@@ -59,22 +62,24 @@ def chat(request: ChatRequest) -> ChatResponse:
                 )
                 for message in request.messages
             ],
+            document=documents()[request.document] if request.document else None,
             values=request.values,
             today=request.today,
         )
     except ChatUnavailableError as error:
-        logger.error("NDA chat unavailable: %s", error)
+        logger.error("Chat unavailable: %s", error)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The AI assistant is not set up. Use the form instead.",
         ) from error
     except ChatFailedError as error:
-        logger.exception("NDA chat failed")
+        logger.exception("Chat failed")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI assistant could not answer. Try again.",
         ) from error
     return ChatResponse(
         reply=result.reply,
+        document=result.document,
         updates=result.updates,
     )

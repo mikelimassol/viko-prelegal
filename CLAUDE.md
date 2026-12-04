@@ -61,8 +61,8 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 | VIKO-1 | Curate Common Paper templates into `templates/` and `catalog.json` | Done, PR #3 merged |
 | VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
 | VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Done, PR #5 merged (Jira still To Do) |
-| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Built, PR #6 open (Jira still To Do) |
-| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | To do |
+| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Done, PR #6 merged (Jira still To Do) |
+| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | Built, PR open (Jira still To Do) |
 | VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
 
 ### Built so far
@@ -75,10 +75,15 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - docker compose with a healthchecked `db` service and the `prelegal_pgdata` volume; start/stop scripts for Mac, Linux and Windows.
   - Placeholder sign-in: `/login` accepts any email and password, keeps the email in sessionStorage, and gates `/platform`, which hosts the Mutual NDA creator.
   - Backend unit, API and testcontainers integration tests; vitest tests for the session, login, gate and header.
-- **VIKO-5** (PR #6, open):
+- **VIKO-5** (PR #6, merged):
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
+- **VIKO-6** (PR open):
+  - All 11 document types. `documents.json` (repo root) defines shared fields (label, kind `text`/`multiline`/`date`/`term`, LLM description, hint, default) and each document's template, party roles, fields, optional fields and label overrides. Backend `services/documents.py` and frontend `lib/documents/catalog.ts` both resolve it and add the same party fields (`party{1,2}{Name,Title,Company,Address}`).
+  - Every document, the NDA included, gets a generated cover page (key terms + signature table) followed by its Standard Terms word for word, parsed by `lib/documents/terms.ts` (nested 1. / 1.1 / (a) lists, header spans bold). The NDA's official `Mutual-NDA-coverpage.md` is no longer used.
+  - Chat mode opens by asking which document and lists all 11 as buttons (name + description); form mode has a Document select. `POST /api/chat` takes `document` (id or null) and `values` for that document's fields; with no document the prompt lists the catalog and handles unsupported requests (closest document, or none for e.g. a will). When the assistant chooses or switches document, the backend answers the turn again with the new document's schema so details in that message are kept.
+  - One `answers` map across documents, so shared fields carry over on a switch. A late assistant choice never overrides a document picked in the form meanwhile.
 - **Project configuration:** `.claude/` holds the openai skill and the database and backend rules. The python-developer / python-reviewer agents, the general Python and database rules (`python-conventions.md`, `database.md`), the alembic-migrations skill and the development process live in the user-level `~/.claude/`.
 
 ## Decisions and local setup
@@ -87,6 +92,6 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 - **`.env`** (git-ignored; `.env.example` is the template) needs `OPENAI_API_KEY`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. The password goes into a URL, so avoid `@ : / % # ?`. Postgres only reads these when the volume is first created; to change the password, remove the `viko-prelegal_prelegal_pgdata` volume.
 - **Port 8000:** the app is published on `127.0.0.1:8000`. Another local project (`pm-app-1`) also uses 8000; stop it (`docker stop pm-app-1`) before `scripts/start-mac.sh`. Moving Prelegal to 8001 was tried and reverted.
 - **pgAdmin:** a local, uncommitted `compose.override.yaml` (excluded via `.git/info/exclude`) publishes the database on `127.0.0.1:5433`, because 5432 is used by other databases on this machine. Connect with host `127.0.0.1`, port `5433`, and the `.env` user, password and database.
-- **NDA chat design (VIKO-5):** the field list is defined twice, `NdaValues` in `frontend/src/lib/mnda/` and `NdaFields`/`NdaUpdates` in `backend/services/models.py`; change both together. VIKO-6 is expected to generalise this module into per-document definitions. The prompt tells the model to write `purpose` as a full clause; without it the model shortened it to a few words.
+- **Documents (VIKO-6):** add or change a document or field in `documents.json` only; both sides read it, the Docker image copies it to `/build/documents.json` and `/app/documents.json`, and the backend validates it at startup (`extra="forbid"`, no duplicate or `party*` field ids). Party field generation is the one piece written twice (`services/documents.py`, `lib/documents/catalog.ts`). Field labels use Common Paper's variable names (e.g. Chosen Courts, General Cap Amount) because the Standard Terms refer to the cover page by them. The `purpose` description asks for a full clause; without it the model shortened it to a few words.
 - **VIKO-7 must secure `/api/chat`:** it has no sign-in or rate limit, so anyone who can reach the app can spend OpenAI credit. That is acceptable while the app listens only on `127.0.0.1`; add auth (and ideally a rate limit) to the route when real sign-in lands.
 - **Frontend against the API in dev:** static export ignores Next rewrites, so set `CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and run `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.

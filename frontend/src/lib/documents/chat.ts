@@ -1,15 +1,21 @@
-import type { NdaValues } from "./types";
+import type { Values } from "./types";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export type ChatTurn = { reply: string; updates: Partial<NdaValues> };
+/** `document` is set when the assistant chose or switched the document in this turn. */
+export type ChatTurn = { reply: string; document: string | null; updates: Values };
 
 /** Shown first, and sent with the history so the assistant knows what it asked. */
 export const GREETING: ChatMessage = {
   role: "assistant",
   content:
-    "Hi! I'll help you draft a Mutual NDA. What will the two parties share confidential information for, and who are they?",
+    "Hi! I can help you draft one of the documents below. Which one do you need? You can also tell me what you're trying to do and I'll suggest one.",
 };
+
+/** What the chat sends when the user picks a document from the list. */
+export function chooseMessage(name: string): string {
+  return `I'd like to draft a ${name}.`;
+}
 
 /** Empty in the exported build, which FastAPI serves from the same origin as the API. */
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
@@ -27,7 +33,8 @@ export class ChatError extends Error {
 /** Sends the conversation and the current document, and returns the assistant's turn. */
 export async function sendChat(request: {
   messages: ChatMessage[];
-  values: NdaValues;
+  document: string | null;
+  values: Values;
   today: string;
 }): Promise<ChatTurn> {
   let response: Response;

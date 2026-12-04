@@ -79,7 +79,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
-- **Project configuration:** `.claude/` holds the openai skill and the database and backend rules. The python-developer / python-reviewer agents, the general Python rule (`python-conventions.md`), the alembic-migrations skill and the development process live in the user-level `~/.claude/`.
+- **Project configuration:** `.claude/` holds the openai skill and the database and backend rules. The python-developer / python-reviewer agents, the general Python and database rules (`python-conventions.md`, `database.md`), the alembic-migrations skill and the development process live in the user-level `~/.claude/`.
 
 ## Decisions and local setup
 

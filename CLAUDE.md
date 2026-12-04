@@ -62,7 +62,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 | VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
 | VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Done, PR #5 merged (Jira still To Do) |
 | VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Done, PR #6 merged (Jira still To Do) |
-| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | Built, PR open (Jira still To Do) |
+| VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | Built, PR #7 open (Jira still To Do) |
 | VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
 
 ### Built so far
@@ -79,7 +79,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
-- **VIKO-6** (PR open):
+- **VIKO-6** (PR #7, open):
   - All 11 document types. `documents.json` (repo root) defines shared fields (label, kind `text`/`multiline`/`date`/`term`, LLM description, hint, default) and each document's template, party roles, fields, optional fields and label overrides. Backend `services/documents.py` and frontend `lib/documents/catalog.ts` both resolve it and add the same party fields (`party{1,2}{Name,Title,Company,Address}`).
   - Every document, the NDA included, gets a generated cover page (key terms + signature table) followed by its Standard Terms word for word, parsed by `lib/documents/terms.ts` (nested 1. / 1.1 / (a) lists, header spans bold). The NDA's official `Mutual-NDA-coverpage.md` is no longer used.
   - Chat mode opens by asking which document and lists all 11 as buttons (name + description); form mode has a Document select. `POST /api/chat` takes `document` (id or null) and `values` for that document's fields; with no document the prompt lists the catalog and handles unsupported requests (closest document, or none for e.g. a will). When the assistant chooses or switches document, the backend answers the turn again with the new document's schema so details in that message are kept.

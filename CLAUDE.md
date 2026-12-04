@@ -82,7 +82,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 | VIKO-1 | Curate Common Paper templates into `templates/` and `catalog.json` | Done, PR #3 merged |
 | VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
 | VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Done, PR #5 merged (Jira still To Do) |
-| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Built, branch `feature/viko-5-ai-chat` pushed, PR to open (Jira still To Do) |
+| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Built, PR #6 open (Jira still To Do) |
 | VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | To do |
 | VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
 
@@ -96,7 +96,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - docker compose with a healthchecked `db` service and the `prelegal_pgdata` volume; start/stop scripts for Mac, Linux and Windows.
   - Placeholder sign-in: `/login` accepts any email and password, keeps the email in sessionStorage, and gates `/platform`, which hosts the Mutual NDA creator.
   - Backend unit, API and testcontainers integration tests; vitest tests for the session, login, gate and header.
-- **VIKO-5** (branch `feature/viko-5-ai-chat`):
+- **VIKO-5** (PR #6, open):
   - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
@@ -110,5 +110,5 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 - **pgAdmin:** a local, uncommitted `compose.override.yaml` (excluded via `.git/info/exclude`) publishes the database on `127.0.0.1:5433`, because 5432 is used by other databases on this machine. Connect with host `127.0.0.1`, port `5433`, and the `.env` user, password and database.
 - **NDA chat design (VIKO-5):** the field list is defined twice, `NdaValues` in `frontend/src/lib/mnda/` and `NdaFields`/`NdaUpdates` in `backend/services/nda.py`; change both together. VIKO-6 is expected to generalise this module into per-document definitions. The prompt tells the model to write `purpose` as a full clause; without it the model shortened it to a few words.
 - **Frontend against the API in dev:** static export ignores Next rewrites, so set `CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and run `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.
-- **GitHub tooling:** the `gh` CLI is not installed on this machine and the GitHub connector may fail to authorize; push the branch and open the PR from the compare link if neither works.
+- **GitHub tooling:** the `gh` CLI is not installed; PRs go through the github plugin connector. If it fails in Claude Desktop with "Authorization header is badly formatted", authenticate it from the CLI (`claude`, then `/mcp` → github) and reconnect it in the desktop session.
 - **Commits:** stage only the files for the change at hand; leave unrelated working-tree edits uncommitted and point them out.

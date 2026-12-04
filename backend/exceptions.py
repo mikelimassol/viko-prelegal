@@ -1,4 +1,4 @@
-"""Errors raised by the services."""
+"""Errors shared across packages, such as those a service raises and a route catches."""
 
 
 class ChatError(Exception):

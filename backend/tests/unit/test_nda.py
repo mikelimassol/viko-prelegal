@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from services import nda
-from services.exceptions import (
+from exceptions import (
     ChatFailedError,
     ChatUnavailableError,
 )
+from services import nda
 from services.models import (
     MAX_FIELD_LENGTH,
     ChatResult,

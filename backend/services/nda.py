@@ -12,7 +12,7 @@ from dotenv import (
 from litellm import completion
 from pydantic import ValidationError
 
-from services.exceptions import (
+from exceptions import (
     ChatFailedError,
     ChatUnavailableError,
 )

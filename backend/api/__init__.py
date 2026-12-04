@@ -13,11 +13,11 @@ from api.schemas import (
     ChatResponse,
     HealthResponse,
 )
-from services import nda
-from services.exceptions import (
+from exceptions import (
     ChatFailedError,
     ChatUnavailableError,
 )
+from services import nda
 from services.models import Message
 
 logger = logging.getLogger(__name__)

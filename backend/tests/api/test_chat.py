@@ -5,8 +5,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from exceptions import ChatFailedError
 from services import nda
-from services.exceptions import ChatFailedError
 from services.models import Message
 from tests.helpers import (
     BLANK_VALUES,

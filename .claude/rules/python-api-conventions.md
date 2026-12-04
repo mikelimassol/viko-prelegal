@@ -31,7 +31,9 @@ Project-specific decisions for `backend/`. General Python practice (Google-style
   - `api/schemas.py`: Pydantic request and response schemas for the HTTP API.
   - `services/models.py`: models that services take, return or send to an LLM.
   - Any new package that needs models gets its own `models.py` (or `schemas.py` for an HTTP layer).
-- Exception classes always live in their package's `exceptions.py`, for example `services/exceptions.py`. Other modules raise and catch them but never define them.
+- Exception classes always live in an `exceptions.py`; other modules raise and catch them but never define them.
+  - Common exceptions, used by more than one package (for example raised in `services/` and caught in `api/`), live outside the packages in `backend/exceptions.py`.
+  - An exception used only inside one package lives in that package's `exceptions.py`, for example `repositories/exceptions.py`.
 
 ## Database access
 

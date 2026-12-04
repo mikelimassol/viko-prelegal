@@ -137,6 +137,16 @@ def test_valid_minimal_catalog_is_accepted() -> None:
     )
 
 
+def test_catalog_reads_and_writes_camel_case_json() -> None:
+    raw = json.loads(s=CATALOG_PATH.read_text(encoding="utf-8"))
+    catalog = Catalog.model_validate(obj=raw)
+    assert catalog.party_fields[0].label == "Print Name"
+    assert catalog.fields["confidentialityTerm"].open_label == "In perpetuity"
+    dumped = catalog.model_dump(exclude_none=True)
+    assert "partyFields" in dumped
+    assert dumped["fields"]["confidentialityTerm"]["openLabel"] == "In perpetuity"
+
+
 def test_catalog_rejects_duplicate_ids() -> None:
     raw = json.loads(s=CATALOG_PATH.read_text(encoding="utf-8"))
     raw["documents"].append(raw["documents"][0])

@@ -24,11 +24,26 @@ There is an OPENAI_API_KEY in the .env file in the project root.
 
 The app (backend + frontend) should be packaged into a Docker container, run alongside a PostgreSQL container via docker compose.  
 The backend should be in backend/ and be a uv project, using FastAPI.  
+APIs always return camelCase JSON attributes: Pydantic models keep snake_case attributes with camelCase aliases (user-level Python conventions, API naming).  
 The frontend should be in frontend/  
-The database is PostgreSQL, with a users table for sign up and sign in. Migrations live in backend/migrations/; the user-level database and Python rules cover everything else.  
+The database should use PostgreSQL, with a named docker volume so data persists across restarts, allowing for a users table with sign up and sign in.  
+Database access uses SQLAlchemy 2.x models. Schema changes are managed with Alembic migrations in backend/migrations/, applied automatically with `alembic upgrade head` on backend startup. Never use `Base.metadata.create_all()` to manage the schema. Use the alembic-migrations skill whenever creating or changing models or migrations.  
 
 Consider statically building the frontend and serving it via FastAPI, if that will work.  
-Start/stop scripts in scripts/ follow the user-level Docker projects convention.  
+There should be scripts in scripts/ for:  
+```bash
+# Mac
+scripts/start-mac.sh    # Start
+scripts/stop-mac.sh     # Stop
+
+# Linux
+scripts/start-linux.sh
+scripts/stop-linux.sh
+
+# Windows
+scripts/start-windows.ps1
+scripts/stop-windows.ps1
+```
 Backend available at http://localhost:8000
 
 ## Color Scheme

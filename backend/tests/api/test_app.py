@@ -1,8 +1,10 @@
 """HTTP contract for health, static frontend serving, unknown API paths and CORS."""
 
+import re
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from main import create_app
@@ -114,3 +116,26 @@ def test_cors_allows_configured_dev_origin(
         )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_every_api_name_is_camel_case(app: FastAPI) -> None:
+    openapi = app.openapi()
+    names = {
+        f"{name}.{prop}"
+        for name, schema in openapi["components"]["schemas"].items()
+        for prop in schema.get("properties", {})
+    } | {
+        f"{path} {method}.{parameter['name']}"
+        for path, operations in openapi["paths"].items()
+        for method, operation in operations.items()
+        for parameter in operation.get("parameters", [])
+    }
+    assert names
+    assert not {
+        name
+        for name in names
+        if not re.fullmatch(
+            pattern=r"[a-z][a-zA-Z0-9]*",
+            string=name.rsplit(".", maxsplit=1)[1],
+        )
+    }

@@ -7,26 +7,28 @@ from typing import (
 )
 
 from pydantic import (
-    BaseModel,
     Field,
     field_validator,
     model_validator,
 )
 
 from services.documents import documents
-from services.models import FieldValue
+from services.models import (
+    CamelModel,
+    FieldValue,
+)
 
 MAX_MESSAGES = 60
 MAX_MESSAGE_LENGTH = 4000
 
 
-class HealthResponse(BaseModel):
+class HealthResponse(CamelModel):
     """Liveness report for the API process."""
 
     status: Literal["ok"]
 
 
-class ChatMessage(BaseModel):
+class ChatMessage(CamelModel):
     """One message of the conversation."""
 
     role: Literal["user", "assistant"]
@@ -36,7 +38,7 @@ class ChatMessage(BaseModel):
     )
 
 
-class ChatRequest(BaseModel):
+class ChatRequest(CamelModel):
     """The conversation so far, the chosen document and the user's answers."""
 
     messages: list[ChatMessage] = Field(
@@ -91,7 +93,7 @@ class ChatRequest(BaseModel):
         return self
 
 
-class ChatResponse(BaseModel):
+class ChatResponse(CamelModel):
     """The assistant's reply, the document the user chose, and the fields it changed."""
 
     reply: str

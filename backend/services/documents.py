@@ -34,7 +34,7 @@ def documents() -> dict[str, DocumentSpec]:
         document.id: _resolve(
             document=document,
             fields=catalog.fields,
-            party_definitions=catalog.partyFields,
+            party_definitions=catalog.party_fields,
         )
         for document in catalog.documents
     }

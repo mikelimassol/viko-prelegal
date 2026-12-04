@@ -99,47 +99,86 @@ def reply(
             asking=None,
         )
 
-    # A turn about a document always follows a schema with updates and asking.
-    assert isinstance(turn, ChatTurnWithUpdates)
-    updates = sanitize(
-        updates=turn.updates.model_dump(),
+    updates = _valid_updates(
+        turn=turn,
         document=document,
     )
+    merged = answers | updates
     expected = _next_required(
         document=document,
         values=document_values(
             document=document,
-            answers={**answers, **updates},
+            answers=merged,
             today=today,
         ),
     )
-    if expected is not None and turn.asking != expected.id:
+    if expected is not None and _about_document(turn=turn).asking != expected.id:
         # Keep what the first answer extracted; the second may not repeat it.
         turn = _ask(
             messages=messages,
             document=document,
-            answers={**answers, **updates},
+            answers=merged,
             today=today,
             next_field=expected,
         )
-        assert isinstance(turn, ChatTurnWithUpdates)
-        updates |= sanitize(
-            updates=turn.updates.model_dump(),
+        updates |= _valid_updates(
+            turn=turn,
             document=document,
         )
+        merged = answers | updates
     return ChatResult(
         reply=turn.reply.strip(),
         document=switched_to,
         updates=updates,
         asking=_pointed_field(
-            asking=turn.asking,
+            asking=_about_document(turn=turn).asking,
             document=document,
             values=document_values(
                 document=document,
-                answers={**answers, **updates},
+                answers=merged,
                 today=today,
             ),
         ),
+    )
+
+
+def _about_document(*, turn: ChatTurn) -> ChatTurnWithUpdates:
+    """Check that a turn about a document has the fields such a turn needs.
+
+    Args:
+        turn: The model's answer to a turn about a document.
+
+    Returns:
+        The same turn, typed as one with updates and asking.
+
+    Raises:
+        ChatFailedError: If the turn lacks them, which means the schema was wrong.
+    """
+    if not isinstance(turn, ChatTurnWithUpdates):
+        raise ChatFailedError("A turn about a document had no updates")
+    return turn
+
+
+def _valid_updates(
+    *,
+    turn: ChatTurn,
+    document: DocumentSpec,
+) -> dict[str, str]:
+    """Take the valid field changes from a turn about a document.
+
+    Args:
+        turn: The model's answer.
+        document: The document the turn was about.
+
+    Returns:
+        Field id to new value.
+
+    Raises:
+        ChatFailedError: If the turn has no updates.
+    """
+    return sanitize(
+        updates=_about_document(turn=turn).updates.model_dump(),
+        document=document,
     )
 
 

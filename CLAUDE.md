@@ -81,8 +81,8 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 | --- | --- | --- |
 | VIKO-1 | Curate Common Paper templates into `templates/` and `catalog.json` | Done, PR #3 merged |
 | VIKO-2 | Prototype Mutual NDA creator (form, filled preview, download) | Done, PR #4 merged |
-| VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Built, PR #5 open (Jira still To Do) |
-| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | To do |
+| VIKO-4 | V1 foundation: frontend, backend, PostgreSQL + Alembic, start/stop scripts, fake login | Done, PR #5 merged (Jira still To Do) |
+| VIKO-5 | Replace the NDA form with freeform AI chat that asks about the fields and fills the document | Built, branch `feature/viko-5-ai-chat` pushed, PR to open (Jira still To Do) |
 | VIKO-6 | Support all catalog document types; for unsupported requests, explain and offer the closest supported document | To do |
 | VIKO-7 | Real sign up / sign in, stored and re-openable past documents, professional SaaS polish, "draft, subject to legal review" disclaimer | To do |
 
@@ -90,12 +90,16 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 
 - **VIKO-1:** 12 Common Paper markdown templates in `templates/` (11 document types; the Mutual NDA is split into a cover page and standard terms), a CC BY 4.0 `LICENSE.txt`, and `catalog.json` listing name, description and filename for each.
 - **VIKO-2:** Mutual NDA creator in the frontend: the user fills in a form, sees the NDA with the fields filled in, and downloads it.
-- **VIKO-4** (branch `feature/viko-4-v1-foundation`):
+- **VIKO-4** (PR #5, merged):
   - FastAPI backend (uv, Python 3.14) serving the statically exported Next.js frontend, with `/api/health` and JSON 404s for unknown API paths.
   - PostgreSQL 17 via SQLAlchemy 2.x; Alembic runs `upgrade head` in the container entrypoint. The first migration creates the `users` table.
   - docker compose with a healthchecked `db` service and the `prelegal_pgdata` volume; start/stop scripts for Mac, Linux and Windows.
   - Placeholder sign-in: `/login` accepts any email and password, keeps the email in sessionStorage, and gates `/platform`, which hosts the Mutual NDA creator.
   - Backend unit, API and testcontainers integration tests; vitest tests for the session, login, gate and header.
+- **VIKO-5** (branch `feature/viko-5-ai-chat`):
+  - `/platform` left pane opens on an AI chat, with a Chat / Form toggle (`nda-chat.tsx`, `nda-creator.tsx`). Both edit the same `answers`; the chat stays mounted while hidden, so the conversation survives toggling. Download is always available and opens the form at missing fields.
+  - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
+  - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
 - **Project configuration:** `.claude/` holds the openai and alembic-migrations skills, the database and Python API rules, and the python-api-developer / python-api-reviewer agents.
 
 ## Decisions and local setup
@@ -104,4 +108,7 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 - **`.env`** (git-ignored; `.env.example` is the template) needs `OPENAI_API_KEY`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. The password goes into a URL, so avoid `@ : / % # ?`. Postgres only reads these when the volume is first created; to change the password, remove the `viko-prelegal_prelegal_pgdata` volume.
 - **Port 8000:** the app is published on `127.0.0.1:8000`. Another local project (`pm-app-1`) also uses 8000; stop it (`docker stop pm-app-1`) before `scripts/start-mac.sh`. Moving Prelegal to 8001 was tried and reverted.
 - **pgAdmin:** a local, uncommitted `compose.override.yaml` (excluded via `.git/info/exclude`) publishes the database on `127.0.0.1:5433`, because 5432 is used by other databases on this machine. Connect with host `127.0.0.1`, port `5433`, and the `.env` user, password and database.
+- **NDA chat design (VIKO-5):** the field list is defined twice, `NdaValues` in `frontend/src/lib/mnda/` and `NdaFields`/`NdaUpdates` in `backend/services/nda.py`; change both together. VIKO-6 is expected to generalise this module into per-document definitions. The prompt tells the model to write `purpose` as a full clause; without it the model shortened it to a few words.
+- **Frontend against the API in dev:** static export ignores Next rewrites, so set `CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and run `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.
+- **GitHub tooling:** the `gh` CLI is not installed on this machine and the GitHub connector may fail to authorize; push the branch and open the PR from the compare link if neither works.
 - **Commits:** stage only the files for the change at hand; leave unrelated working-tree edits uncommitted and point them out.

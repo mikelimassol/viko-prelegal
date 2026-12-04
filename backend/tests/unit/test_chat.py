@@ -157,6 +157,50 @@ def test_prompt_for_a_document_includes_values_parties_and_required_fields() -> 
     ) in prompt
 
 
+def test_prompt_lists_missing_fields_in_document_order() -> None:
+    prompt = chat.build_system_prompt(
+        document=documents()["pilot"],
+        values={
+            **blank_values(document_id="pilot"),
+            "effectiveDate": "2026-12-03",
+            "pilotPeriod": "90 days",
+            "party1Name": "Jane Doe",
+        },
+        today=TODAY,
+    )
+    assert (
+        "Missing required fields, in the order to ask about them: product (Product), "
+        "governingLaw (Governing Law), jurisdiction (Chosen Courts), party1Address "
+        "(Provider notice address), party2Name (Customer print name), party2Address "
+        "(Customer notice address)."
+    ) in prompt
+    assert (
+        "Missing optional fields, in order: fees (Fees), generalCapAmount (General Cap "
+        "Amount), party1Title (Provider title), party1Company (Provider company), "
+        "party2Title (Customer title), party2Company (Customer company)."
+    ) in prompt
+
+
+def test_prompt_says_when_no_fields_are_missing() -> None:
+    prompt = chat.build_system_prompt(
+        document=documents()["baa"],
+        values=dict.fromkeys(blank_values(document_id="baa"), "x"),
+        today=TODAY,
+    )
+    assert "Missing required fields, in the order to ask about them: none." in prompt
+    assert "Missing optional fields, in order: none." in prompt
+
+
+def test_prompt_says_when_no_required_fields_are_missing() -> None:
+    values = {field.id: "x" for field in documents()["baa"].fields if field.required}
+    prompt = chat.build_system_prompt(
+        document=documents()["baa"],
+        values=values,
+        today=TODAY,
+    )
+    assert "Missing required fields, in the order to ask about them: none." in prompt
+
+
 def test_carry_over_keeps_shared_values_and_defaults_the_rest() -> None:
     values = chat.carry_over(
         values={

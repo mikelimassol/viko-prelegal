@@ -88,6 +88,7 @@ def _resolve(
             description=description.format(role=f"{role} (party {number})"),
             required=required,
             default="",
+            role=role,
         )
         for number, role in enumerate(
             iterable=document.parties,

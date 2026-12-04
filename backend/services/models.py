@@ -110,6 +110,8 @@ class FieldSpec(BaseModel):
     description: str
     required: bool
     default: str
+    # The party a party field belongs to, such as "Provider"; None for key terms.
+    role: str | None = None
 
 
 class DocumentSpec(BaseModel):

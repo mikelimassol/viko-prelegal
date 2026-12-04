@@ -26,6 +26,7 @@ from services.models import (
     ChatTurn,
     ChatTurnWithUpdates,
     DocumentSpec,
+    FieldSpec,
     Message,
     chat_turn_model,
 )
@@ -259,6 +260,20 @@ id and ask your first question about it. Otherwise leave document null.
         ensure_ascii=False,
     )
     required = ", ".join(field.id for field in document.fields if field.required)
+    missing = [
+        field
+        for field in document.fields
+        if not values.get(
+            field.id,
+            "",
+        ).strip()
+    ]
+    next_required = _question_list(
+        fields=[field for field in missing if field.required],
+    )
+    next_optional = _question_list(
+        fields=[field for field in missing if not field.required],
+    )
     return f"""{intro}
 The user is drafting the {document.name} ({document.id}). Its parties are \
 {document.parties[0]} (party 1) and {document.parties[1]} (party 2).
@@ -272,13 +287,18 @@ the truth.
 
 Required fields: {required}. All other fields are optional.
 
+Missing required fields, in the order to ask about them: {next_required or "none"}.
+Missing optional fields, in order: {next_optional or "none"}.
+
 How to respond:
-- Guide the user through the document: ask about one or two missing required fields \
-at a time, in plain language, starting with who the parties are and what the \
-agreement is for. Do not ask about fields that already have a value unless the user \
-wants to change them.
-- Once the required fields are filled, briefly mention the optional fields that \
-matter most, and let the user skip them.
+- Guide the user through the document in order: ask about the first one or two \
+missing required fields in the list above, in plain language, and nothing further \
+down the list. Do not skip ahead or reorder them. If the user's message answers other \
+fields as well, record those too, then continue from the first field still missing.
+- Do not ask about fields that already have a value unless the user wants to change \
+them.
+- Once no required fields are missing, offer the missing optional fields in their \
+order, briefly, and let the user skip them.
 - Mention any defaults and let the user keep or change them rather than asking about \
 each one.
 - In updates, set a field only to a value the user stated or clearly confirmed. Never \
@@ -293,6 +313,27 @@ document to its id; details such as the parties carry over. If they want a docum
 that is not in the list, say Prelegal cannot draft it and offer the closest one. \
 Otherwise leave document null.
 {rules}"""
+
+
+def _question_list(
+    *,
+    fields: list[FieldSpec],
+) -> str:
+    """Name fields for the model, saying whose they are for party fields.
+
+    Args:
+        fields: The fields, in the order they should be asked about.
+
+    Returns:
+        The fields as "id (name)", comma-separated; empty if there are none.
+    """
+    names = [
+        f"{field.id} ({field.role} {field.label.lower()})"
+        if field.role
+        else f"{field.id} ({field.label})"
+        for field in fields
+    ]
+    return ", ".join(names)
 
 
 def sanitize(

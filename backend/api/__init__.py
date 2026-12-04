@@ -14,6 +14,11 @@ from api.schemas import (
     HealthResponse,
 )
 from services import nda
+from services.exceptions import (
+    ChatFailedError,
+    ChatUnavailableError,
+)
+from services.models import Message
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +53,7 @@ def chat(request: ChatRequest) -> ChatResponse:
     try:
         result = nda.chat(
             messages=[
-                nda.Message(
+                Message(
                     role=message.role,
                     content=message.content,
                 )
@@ -57,13 +62,13 @@ def chat(request: ChatRequest) -> ChatResponse:
             values=request.values,
             today=request.today,
         )
-    except nda.ChatUnavailableError as error:
+    except ChatUnavailableError as error:
         logger.error("NDA chat unavailable: %s", error)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The AI assistant is not set up. Use the form instead.",
         ) from error
-    except nda.ChatFailedError as error:
+    except ChatFailedError as error:
         logger.exception("NDA chat failed")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

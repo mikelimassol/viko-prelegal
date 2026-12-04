@@ -6,6 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services import nda
+from services.exceptions import ChatFailedError
+from services.models import Message
 from tests.helpers import (
     BLANK_VALUES,
     turn_json,
@@ -106,8 +108,8 @@ def test_chat_llm_failure_returns_502(
     llm: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def failing_complete(*, messages: list[nda.Message]) -> str:
-        raise nda.ChatFailedError("provider down")
+    def failing_complete(*, messages: list[Message]) -> str:
+        raise ChatFailedError("provider down")
 
     monkeypatch.setattr(
         target=nda,

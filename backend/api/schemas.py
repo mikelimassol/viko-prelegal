@@ -9,7 +9,7 @@ from pydantic import (
     field_validator,
 )
 
-from services.nda import NdaFields
+from services.models import NdaFields
 
 MAX_MESSAGES = 60
 MAX_MESSAGE_LENGTH = 4000

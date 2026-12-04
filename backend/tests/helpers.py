@@ -2,14 +2,17 @@
 
 import json
 
-from services import nda
+from services.models import (
+    NdaFields,
+    NdaUpdates,
+)
 
 # The engine connects lazily and the API routes under test never open a session,
 # so no PostgreSQL server is needed.
 UNUSED_DATABASE_URL = "postgresql+psycopg://unused:unused@127.0.0.1:1/unused"
 
-NO_UPDATES = dict.fromkeys(nda.NdaUpdates.model_fields)
-BLANK_VALUES = dict.fromkeys(nda.NdaFields.model_fields, "")
+NO_UPDATES = dict.fromkeys(NdaUpdates.model_fields)
+BLANK_VALUES = dict.fromkeys(NdaFields.model_fields, "")
 
 
 def turn_json(

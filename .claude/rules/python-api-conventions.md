@@ -26,7 +26,12 @@ Project-specific decisions for `backend/`. General Python practice (Google-style
 
 - HTTP concerns in `api/`, business logic in `services/`, data access in `repositories/`. Dependencies flow routes → services → repositories; keep session lifetimes explicit.
 - Name modules after their feature with no suffix: `services/document.py`, `repositories/document.py` (not `document_service.py` or `document_repository.py`).
-- SQLAlchemy mapped models live in `repositories/models.py`; Pydantic v2 API schemas stay separate from them.
+- Models always live in their own module inside their package, never beside routes, services or repository logic. This covers SQLAlchemy mapped models, Pydantic models, TypedDicts and the type aliases they use:
+  - `repositories/models.py`: SQLAlchemy mapped models.
+  - `api/schemas.py`: Pydantic request and response schemas for the HTTP API.
+  - `services/models.py`: models that services take, return or send to an LLM.
+  - Any new package that needs models gets its own `models.py` (or `schemas.py` for an HTTP layer).
+- Exception classes always live in their package's `exceptions.py`, for example `services/exceptions.py`. Other modules raise and catch them but never define them.
 
 ## Database access
 

@@ -7,6 +7,18 @@ from types import SimpleNamespace
 import pytest
 
 from services import nda
+from services.exceptions import (
+    ChatFailedError,
+    ChatUnavailableError,
+)
+from services.models import (
+    MAX_FIELD_LENGTH,
+    ChatResult,
+    ChatTurn,
+    Message,
+    NdaFields,
+    NdaUpdates,
+)
 from tests.helpers import (
     BLANK_VALUES,
     NO_UPDATES,
@@ -19,22 +31,22 @@ TODAY = date(
     day=3,
 )
 CONVERSATION = [
-    nda.Message(
+    Message(
         role="assistant",
         content="What is the NDA for?",
     ),
-    nda.Message(
+    Message(
         role="user",
         content="Acme and Globex",
     ),
 ]
 
 
-def _chat() -> nda.ChatResult:
+def _chat() -> ChatResult:
     """Run one chat turn on a blank NDA."""
     return nda.chat(
         messages=CONVERSATION,
-        values=nda.NdaFields(**BLANK_VALUES),
+        values=NdaFields(**BLANK_VALUES),
         today=TODAY,
     )
 
@@ -52,19 +64,19 @@ def _answer_with(
 
 
 def test_every_update_field_is_required_for_strict_structured_outputs() -> None:
-    schema = nda.ChatTurn.model_json_schema()
+    schema = ChatTurn.model_json_schema()
     updates = schema["$defs"]["NdaUpdates"]
     assert set(updates["required"]) == set(updates["properties"])
     assert set(schema["required"]) == {"reply", "updates"}
 
 
 def test_update_fields_match_document_fields() -> None:
-    assert list(nda.NdaUpdates.model_fields) == list(nda.NdaFields.model_fields)
+    assert list(NdaUpdates.model_fields) == list(NdaFields.model_fields)
 
 
 def test_prompt_includes_today_current_values_and_required_fields() -> None:
     prompt = nda.build_system_prompt(
-        values=nda.NdaFields(**{**BLANK_VALUES, "party1Name": "Jane Doe"}),
+        values=NdaFields(**{**BLANK_VALUES, "party1Name": "Jane Doe"}),
         today=TODAY,
     )
     assert "Today is 2026-12-03." in prompt
@@ -74,7 +86,7 @@ def test_prompt_includes_today_current_values_and_required_fields() -> None:
 
 
 def test_sanitize_keeps_valid_changes_and_strips_whitespace() -> None:
-    updates = nda.NdaUpdates.model_validate(
+    updates = NdaUpdates.model_validate(
         obj={
             **NO_UPDATES,
             "party1Name": "  Jane Doe ",
@@ -96,7 +108,7 @@ def test_sanitize_keeps_valid_changes_and_strips_whitespace() -> None:
     argvalues=[
         ("party2Name", ""),
         ("party2Name", "   "),
-        ("modifications", "x" * (nda.MAX_FIELD_LENGTH + 1)),
+        ("modifications", "x" * (MAX_FIELD_LENGTH + 1)),
         ("effectiveDate", "December 3, 2026"),
         ("effectiveDate", "2026-02-30"),
         ("effectiveDate", "20261203"),
@@ -109,7 +121,7 @@ def test_sanitize_drops_invalid_or_blank_values(
     field: str,
     value: str,
 ) -> None:
-    updates = nda.NdaUpdates.model_validate(obj={**NO_UPDATES, field: value})
+    updates = NdaUpdates.model_validate(obj={**NO_UPDATES, field: value})
     assert nda.sanitize(updates=updates) == {}
 
 
@@ -117,9 +129,9 @@ def test_chat_returns_reply_and_valid_updates(
     monkeypatch: pytest.MonkeyPatch,
     api_key: None,
 ) -> None:
-    prompts: list[list[nda.Message]] = []
+    prompts: list[list[Message]] = []
 
-    def fake_complete(*, messages: list[nda.Message]) -> str:
+    def fake_complete(*, messages: list[Message]) -> str:
         prompts.append(messages)
         return turn_json(
             reply=" Got it. ",
@@ -132,7 +144,7 @@ def test_chat_returns_reply_and_valid_updates(
         name="_complete",
         value=fake_complete,
     )
-    assert _chat() == nda.ChatResult(
+    assert _chat() == ChatResult(
         reply="Got it.",
         updates={"party1Company": "Acme"},
     )
@@ -149,7 +161,7 @@ def test_chat_without_api_key_is_unavailable(monkeypatch: pytest.MonkeyPatch) ->
         name="OPENAI_API_KEY",
         raising=False,
     )
-    with pytest.raises(nda.ChatUnavailableError):
+    with pytest.raises(ChatUnavailableError):
         _chat()
 
 
@@ -160,7 +172,7 @@ def test_chat_with_empty_api_key_is_unavailable(
         name="OPENAI_API_KEY",
         value="",
     )
-    with pytest.raises(nda.ChatUnavailableError):
+    with pytest.raises(ChatUnavailableError):
         _chat()
 
 
@@ -181,7 +193,7 @@ def test_chat_rejects_unusable_answers(
         monkeypatch=monkeypatch,
         content=content,
     )
-    with pytest.raises(nda.ChatFailedError):
+    with pytest.raises(ChatFailedError):
         _chat()
 
 
@@ -194,7 +206,7 @@ def test_complete_wraps_provider_errors(monkeypatch: pytest.MonkeyPatch) -> None
         name="completion",
         value=failing_completion,
     )
-    with pytest.raises(nda.ChatFailedError):
+    with pytest.raises(ChatFailedError):
         nda._complete(messages=[])
 
 
@@ -215,5 +227,5 @@ def test_complete_requests_structured_output_from_the_project_model(
     )
     assert nda._complete(messages=[]) == turn_json()
     assert received["model"] == "openai/gpt-6-luna"
-    assert received["response_format"] is nda.ChatTurn
+    assert received["response_format"] is ChatTurn
     assert received["reasoning_effort"] == "low"

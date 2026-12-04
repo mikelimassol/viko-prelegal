@@ -45,23 +45,23 @@ CONVERSATION = [
 
 def _reply(
     document_id: str | None = NDA,
-    values: dict[str, str] | None = None,
+    answers: dict[str, str] | None = None,
 ) -> ChatResult:
     """Run one chat turn on a document, or before one is chosen.
 
     Args:
         document_id: The document being drafted, or None while choosing.
-        values: The document's values; blank by default.
+        answers: The user's answers; every field of the document blank by default.
 
     Returns:
         The turn's result.
     """
-    if values is None:
-        values = blank_values(document_id=document_id) if document_id else {}
+    if answers is None:
+        answers = blank_values(document_id=document_id) if document_id else {}
     return chat.reply(
         messages=CONVERSATION,
         document=documents()[document_id] if document_id else None,
-        values=values,
+        answers=answers,
         today=TODAY,
     )
 
@@ -201,28 +201,27 @@ def test_prompt_says_when_no_required_fields_are_missing() -> None:
     assert "Missing required fields, in the order to ask about them: none." in prompt
 
 
-def test_carry_over_keeps_shared_values_and_defaults_the_rest() -> None:
-    values = chat.carry_over(
-        values={
-            **blank_values(),
+def test_document_values_take_answers_for_the_document_and_defaults() -> None:
+    values = chat.document_values(
+        document=documents()["csa"],
+        answers={
             "party1Company": "Acme",
             "purpose": "NDA only",
+            "effectiveDate": "",
         },
-        document=documents()["csa"],
         today=TODAY,
     )
     assert values["party1Company"] == "Acme"
     assert values["effectiveDate"] == ""
     assert values["product"] == ""
     assert "purpose" not in values
-    assert (
-        chat.carry_over(
-            values={},
-            document=documents()[NDA],
-            today=TODAY,
-        )["effectiveDate"]
-        == "2026-12-03"
+    nda = chat.document_values(
+        document=documents()[NDA],
+        answers={},
+        today=TODAY,
     )
+    assert nda["effectiveDate"] == "2026-12-03"
+    assert nda["mndaTerm"] == "1"
 
 
 def test_sanitize_keeps_valid_changes_and_strips_whitespace() -> None:
@@ -350,7 +349,7 @@ def test_reply_switching_document_carries_values_and_fills_the_new_one(
             purpose="ignored",
         ),
     )
-    result = _reply(values={**blank_values(), "party1Company": "Acme"})
+    result = _reply(answers={**blank_values(), "party1Company": "Acme"})
     assert result == ChatResult(
         reply="When does it take effect?",
         document="csa",
@@ -400,25 +399,6 @@ def test_reply_before_choosing_has_no_updates(
     )
 
 
-def _nda_values(**overrides: str) -> dict[str, str]:
-    """Give the NDA its defaults, then the given values.
-
-    Args:
-        **overrides: Field values to set.
-
-    Returns:
-        The NDA's values.
-    """
-    return {
-        **chat.carry_over(
-            values={},
-            document=documents()[NDA],
-            today=TODAY,
-        ),
-        **overrides,
-    }
-
-
 def test_reply_asks_again_when_the_model_skips_the_next_field(
     monkeypatch: pytest.MonkeyPatch,
     api_key: None,
@@ -434,7 +414,7 @@ def test_reply_asks_again_when_the_model_skips_the_next_field(
             asking="governingLaw",
         ),
     )
-    result = _reply(values=_nda_values())
+    result = _reply(answers={})
     assert result.reply == "Which state's law governs the NDA?"
     assert result.asking == "governingLaw"
     [(first, _), (second, _)] = calls
@@ -461,7 +441,7 @@ def test_reply_asks_again_when_the_model_asks_nothing_while_fields_are_missing(
             governingLaw="Delaware",
         ),
     )
-    result = _reply(values=_nda_values())
+    result = _reply(answers={})
     assert len(calls) == 2
     assert result.updates == {"governingLaw": "Delaware"}
     assert result.asking == "jurisdiction"
@@ -483,7 +463,7 @@ def test_reply_keeps_values_from_the_first_answer_when_asking_again(
             asking="jurisdiction",
         ),
     )
-    result = _reply(values=_nda_values())
+    result = _reply(answers={})
     assert result.updates == {
         "governingLaw": "Delaware",
         "party1Company": "Acme",
@@ -502,7 +482,7 @@ def test_reply_points_to_nothing_if_asking_again_still_asks_nothing(
         turn_json(reply="Thanks."),
         turn_json(reply="Thanks again."),
     )
-    result = _reply(values=_nda_values())
+    result = _reply(answers={})
     assert result.reply == "Thanks again."
     assert result.asking is None
 
@@ -529,10 +509,10 @@ def test_reply_switching_document_can_ask_again_for_the_new_one(
         ),
     )
     result = _reply(
-        values=_nda_values(
-            governingLaw="Delaware",
-            party1Company="Acme",
-        ),
+        answers={
+            "governingLaw": "Delaware",
+            "party1Company": "Acme",
+        },
     )
     assert len(calls) == 3
     assert result.document == "csa"
@@ -555,7 +535,7 @@ def test_reply_moves_on_when_the_answer_fills_the_field_it_asked_about(
             governingLaw="Delaware",
         ),
     )
-    assert _reply(values=_nda_values()).asking == "jurisdiction"
+    assert _reply(answers={}).asking == "jurisdiction"
     assert len(calls) == 1
 
 
@@ -576,7 +556,7 @@ def test_reply_points_to_the_next_field_if_the_model_names_a_filled_one(
             governingLaw="Delaware",
         ),
     )
-    assert _reply(values=_nda_values()).asking == "jurisdiction"
+    assert _reply(answers={}).asking == "jurisdiction"
     assert len(calls) == 2
 
 
@@ -584,14 +564,14 @@ def test_reply_accepts_no_question_once_required_fields_are_filled(
     monkeypatch: pytest.MonkeyPatch,
     api_key: None,
 ) -> None:
-    complete = _nda_values(
-        governingLaw="Delaware",
-        jurisdiction="courts located in New Castle, DE",
-        party1Name="Jane",
-        party1Address="jane@acme.test",
-        party2Name="Bob",
-        party2Address="bob@globex.test",
-    )
+    complete = {
+        "governingLaw": "Delaware",
+        "jurisdiction": "courts located in New Castle, DE",
+        "party1Name": "Jane",
+        "party1Address": "jane@acme.test",
+        "party2Name": "Bob",
+        "party2Address": "bob@globex.test",
+    }
     calls = _answer_with(
         monkeypatch,
         turn_json(reply="Want to add anything optional?"),
@@ -600,8 +580,8 @@ def test_reply_accepts_no_question_once_required_fields_are_filled(
             asking="modifications",
         ),
     )
-    assert _reply(values=complete).asking is None
-    assert _reply(values=complete).asking == "modifications"
+    assert _reply(answers=complete).asking is None
+    assert _reply(answers=complete).asking == "modifications"
     assert len(calls) == 2
 
 

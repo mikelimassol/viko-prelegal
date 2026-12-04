@@ -35,7 +35,7 @@ describe("resolveCatalog", () => {
 
   test("gives every document its key terms, then both parties' fields", () => {
     expect(csa.parties).toEqual(["Provider", "Customer"]);
-    expect(csa.fields.at(-1)).toMatchObject({ id: "party2Address", label: "Notice Address", required: true, party: { number: 2 } });
+    expect(csa.fields.at(-1)).toMatchObject({ id: "party2Address", label: "Notice Address", required: true, party: 2 });
     expect(csa.fields.find((f) => f.id === "technicalSupport")?.required).toBe(false);
     expect(csa.fields.find((f) => f.id === "jurisdiction")?.label).toBe("Chosen Courts");
     expect(nda.fields.find((f) => f.id === "jurisdiction")?.label).toBe("Jurisdiction");
@@ -44,6 +44,7 @@ describe("resolveCatalog", () => {
   test("rejects a document that uses an undefined field", () => {
     expect(() =>
       resolveCatalog({
+        partyFields: [],
         fields: {},
         documents: [{ id: "x", name: "X", description: "", template: "x.md", parties: ["A", "B"], fields: ["missing"] }],
       }),

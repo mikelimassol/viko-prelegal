@@ -25,24 +25,10 @@ There is an OPENAI_API_KEY in the .env file in the project root.
 The app (backend + frontend) should be packaged into a Docker container, run alongside a PostgreSQL container via docker compose.  
 The backend should be in backend/ and be a uv project, using FastAPI.  
 The frontend should be in frontend/  
-The database should use PostgreSQL, with a named docker volume so data persists across restarts, allowing for a users table with sign up and sign in.  
-Database access uses SQLAlchemy 2.x models. Schema changes are managed with Alembic migrations in backend/migrations/, applied automatically with `alembic upgrade head` on backend startup. Never use `Base.metadata.create_all()` to manage the schema. Use the alembic-migrations skill whenever creating or changing models or migrations.  
+The database is PostgreSQL, with a users table for sign up and sign in. Migrations live in backend/migrations/; the user-level database and Python rules cover everything else.  
 
 Consider statically building the frontend and serving it via FastAPI, if that will work.  
-There should be scripts in scripts/ for:  
-```bash
-# Mac
-scripts/start-mac.sh    # Start
-scripts/stop-mac.sh     # Stop
-
-# Linux
-scripts/start-linux.sh
-scripts/stop-linux.sh
-
-# Windows
-scripts/start-windows.ps1
-scripts/stop-windows.ps1
-```
+Start/stop scripts in scripts/ follow the user-level Docker projects convention.  
 Backend available at http://localhost:8000
 
 ## Color Scheme
@@ -80,9 +66,9 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
   - Stateless `POST /api/chat` (`backend/services/nda.py`): the browser sends the history, current values and local date; LiteLLM Structured Outputs return `{reply, updates}` with nullable per-field updates. `sanitize` drops blank, over-long, bad-date and bad-year values. Missing key gives 503, LLM failure 502.
   - A reply never overwrites a field edited in the form while the assistant was answering. Limits: 60 messages of 4000 characters, fields of 2000.
 - **VIKO-6** (PR #7, open):
-  - All 11 document types. `documents.json` (repo root) defines shared fields (label, kind `text`/`multiline`/`date`/`term`, LLM description, hint, default) and each document's template, party roles, fields, optional fields and label overrides. Backend `services/documents.py` and frontend `lib/documents/catalog.ts` both resolve it and add the same party fields (`party{1,2}{Name,Title,Company,Address}`).
+  - All 11 document types. `documents.json` (repo root) defines shared fields (label, kind `text`/`multiline`/`date`/`term`, LLM description, hint, default) and each document's template, party roles, fields, optional fields and label overrides. Its `partyFields` define the details asked of both parties, generated as `party1Name`, `party2Address`, …. Backend `services/documents.py` and frontend `lib/documents/catalog.ts` both resolve it. A field `"default": "today"` means the user's local date.
   - Every document, the NDA included, gets a generated cover page (key terms + signature table) followed by its Standard Terms word for word, parsed by `lib/documents/terms.ts` (nested 1. / 1.1 / (a) lists, header spans bold). The NDA's official `Mutual-NDA-coverpage.md` is no longer used.
-  - Chat mode opens by asking which document and lists all 11 as buttons (name + description); form mode has a Document select. `POST /api/chat` takes `document` (id or null) and `values` for that document's fields; with no document the prompt lists the catalog and handles unsupported requests (closest document, or none for e.g. a will). When the assistant chooses or switches document, the backend answers the turn again with the new document's schema so details in that message are kept.
+  - Chat mode opens by asking which document and lists all 11 as buttons (name + description); form mode has a Document select. `POST /api/chat` takes `document` (id or null) and `answers` (every value the user has given, for any document; the backend applies the document's defaults); with no document the prompt lists the catalog and handles unsupported requests (closest document, or none for e.g. a will). When the assistant chooses or switches document, the backend answers the turn again with the new document's schema so details in that message are kept.
   - One `answers` map across documents, so shared fields carry over on a switch. A late assistant choice never overrides a document picked in the form meanwhile.
   - The assistant asks one field per reply, in `documents.json` order: the prompt lists the missing required fields (then the optional ones), and the turn schema has `asking` (the field the reply asks about). If `asking` is not the next missing required field (including asking nothing, which is how it once skipped the customer fields), `reply()` asks the model once more naming that field; `asking` is returned to the app and falls back to the next required field. Left to itself the model picked the order freely and sometimes skipped fields.
   - The preview outlines and scrolls to the field just asked about (chat mode). Opening the form (toggle, "Fill in the form instead", "Use the form") focuses that field, else the first gap, else the Document select.
@@ -95,6 +81,6 @@ Jira project: VIKO on mikelimassol.atlassian.net (there is no VIKO-3). Build the
 - **`.env`** (git-ignored; `.env.example` is the template) needs `OPENAI_API_KEY`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. The password goes into a URL, so avoid `@ : / % # ?`. Postgres only reads these when the volume is first created; to change the password, remove the `viko-prelegal_prelegal_pgdata` volume.
 - **Port 8000:** the app is published on `127.0.0.1:8000`. Another local project (`pm-app-1`) also uses 8000; stop it (`docker stop pm-app-1`) before `scripts/start-mac.sh`. Moving Prelegal to 8001 was tried and reverted.
 - **pgAdmin:** a local, uncommitted `compose.override.yaml` (excluded via `.git/info/exclude`) publishes the database on `127.0.0.1:5433`, because 5432 is used by other databases on this machine. Connect with host `127.0.0.1`, port `5433`, and the `.env` user, password and database.
-- **Documents (VIKO-6):** add or change a document or field in `documents.json` only; both sides read it, the Docker image copies it to `/build/documents.json` and `/app/documents.json`, and the backend validates it at startup (`extra="forbid"`, no duplicate or `party*` field ids). Party field generation is the one piece written twice (`services/documents.py`, `lib/documents/catalog.ts`). Field labels use Common Paper's variable names (e.g. Chosen Courts, General Cap Amount) because the Standard Terms refer to the cover page by them. The `purpose` description asks for a full clause; without it the model shortened it to a few words.
+- **Documents (VIKO-6):** add or change a document or field in `documents.json` only; both sides read it, the Docker image copies it to `/build/documents.json` and `/app/documents.json`, and the backend validates it at startup (`extra="forbid"`, no duplicate or `party*` field ids). Field labels use Common Paper's variable names (e.g. Chosen Courts, General Cap Amount) because the Standard Terms refer to the cover page by them. The `purpose` description asks for a full clause; without it the model shortened it to a few words.
 - **VIKO-7 must secure `/api/chat`:** it has no sign-in or rate limit, so anyone who can reach the app can spend OpenAI credit. That is acceptable while the app listens only on `127.0.0.1`; add auth (and ideally a rate limit) to the route when real sign-in lands. Since VIKO-6 one chat message can make up to three LLM calls (choose document, answer, ask again for the next field).
 - **Frontend against the API in dev:** static export ignores Next rewrites, so set `CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and run `NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.

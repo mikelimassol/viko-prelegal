@@ -1,4 +1,32 @@
 {
+  "partyFields": [
+    {
+      "attribute": "Name",
+      "label": "Print Name",
+      "hint": "The person signing",
+      "description": "Name of the person signing for the {role}.",
+      "required": true
+    },
+    {
+      "attribute": "Title",
+      "label": "Title",
+      "description": "Job title of the person signing for the {role}.",
+      "required": false
+    },
+    {
+      "attribute": "Company",
+      "label": "Company",
+      "description": "Company name of the {role}.",
+      "required": false
+    },
+    {
+      "attribute": "Address",
+      "label": "Notice Address",
+      "hint": "Use either email or postal address",
+      "description": "Email or postal address for notices to the {role}.",
+      "required": true
+    }
+  ],
   "fields": {
     "agreement": {
       "label": "Agreement",
@@ -9,7 +37,8 @@
     "effectiveDate": {
       "label": "Effective Date",
       "kind": "date",
-      "description": "Date the document takes effect."
+      "description": "Date the document takes effect.",
+      "default": "today"
     },
     "purpose": {
       "label": "Purpose",

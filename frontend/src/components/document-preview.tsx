@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Clause, DocumentView, Fill, TextInline } from "@/lib/documents/types";
 
 type Props = { view: DocumentView; activeField: string | null };
@@ -59,7 +60,11 @@ export function DocumentPreview({ view, activeField }: Props) {
   );
 }
 
-function Clauses({ clauses }: { clauses: Clause[] }) {
+/**
+ * The Standard Terms never change while a document is open, so they skip re-rendering
+ * on every keystroke and focus change; their nested clauses render with them.
+ */
+const Clauses = memo(function Clauses({ clauses }: { clauses: Clause[] }) {
   return clauses.map((clause, index) => (
     <div key={index} className="mt-3">
       <p>
@@ -73,7 +78,7 @@ function Clauses({ clauses }: { clauses: Clause[] }) {
       )}
     </div>
   ));
-}
+});
 
 function FillView({ fill, activeField }: { fill: Fill; activeField: string | null }) {
   const active = fill.field === activeField;

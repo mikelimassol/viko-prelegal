@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { buildDocument } from "@/lib/documents/document";
-import { documentValues, pdfFileName, validate } from "@/lib/documents/fields";
+import { documentValues, fieldName, missingFields, pdfFileName, validate } from "@/lib/documents/fields";
 import type { Clause, DocumentSpec, Values } from "@/lib/documents/types";
 import { DocumentChat, type DocumentChatHandle } from "./document-chat";
 import { DocumentForm } from "./document-form";
@@ -37,6 +37,8 @@ export function DocumentCreator({ documents, terms }: Props) {
     [spec, terms, values],
   );
   const errors = useMemo(() => (spec ? validate(spec, values) : {}), [spec, values]);
+  // Worked out from the document itself, so a field the assistant missed still shows.
+  const missing = useMemo(() => (spec ? missingFields(spec, values) : []), [spec, values]);
   const pendingField = askedField && askedField in values && !values[askedField].trim() ? askedField : null;
   // In the chat, the preview points to the field just asked about; in the form, to the focused one.
   const highlighted = activeField ?? (mode === "chat" ? pendingField : null);
@@ -61,10 +63,6 @@ export function DocumentCreator({ documents, terms }: Props) {
     setDocumentId((current) => (current === sentFrom ? id : current));
   }
 
-  function valuesFor(id: string): Values {
-    return documentValues(documents.find((d) => d.id === id)!, today, answers);
-  }
-
   /** Skips fields the user edited in the form while the assistant was answering. */
   function applyChatUpdates(updates: Values, basedOn: Values) {
     setAnswers((current) => {
@@ -77,7 +75,7 @@ export function DocumentCreator({ documents, terms }: Props) {
 
   /** Opens the form at the field the assistant asked about, or else the first gap. */
   function openForm() {
-    const target = spec ? (pendingField ?? spec.fields.find((field) => errors[field.id])?.id) : "document-choice";
+    const target = spec ? (pendingField ?? missing[0]?.id) : "document-choice";
     flushSync(() => setMode("form"));
     if (target) document.getElementById(target)?.focus();
   }
@@ -85,12 +83,12 @@ export function DocumentCreator({ documents, terms }: Props) {
   async function download(event?: FormEvent) {
     event?.preventDefault();
     if (!spec || !view) return;
-    if (Object.keys(errors).length > 0) {
+    if (missing.length > 0) {
       setShowErrors(true);
       // In the chat, say what is missing there rather than leaving the conversation.
       if (mode === "chat") {
         chatRef.current?.remindMissing();
-        setAskedField(spec.fields.find((field) => errors[field.id])?.id ?? null);
+        setAskedField(missing[0].id);
       } else openForm();
       return;
     }
@@ -137,8 +135,8 @@ export function DocumentCreator({ documents, terms }: Props) {
           hidden={mode !== "chat"}
           documents={documents}
           spec={spec}
-          values={values}
-          valuesFor={valuesFor}
+          answers={answers}
+          missing={spec ? missing.map((field) => fieldName(spec, field)) : []}
           today={today}
           onChoose={choose}
           onAssistantChoose={chooseFromAssistant}

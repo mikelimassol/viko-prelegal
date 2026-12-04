@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
 import { ChatError, GREETING, chooseMessage, sendChat, type ChatMessage } from "@/lib/documents/chat";
-import { fieldName, listNames, missingFields } from "@/lib/documents/fields";
+import { fieldName, listNames } from "@/lib/documents/fields";
 import type { DocumentSpec, Values } from "@/lib/documents/types";
 
 /** What the creator can ask of the chat. */
@@ -24,9 +24,10 @@ type Props = {
   documents: DocumentSpec[];
   /** The document being drafted, or null while the user is choosing. */
   spec: DocumentSpec | null;
-  values: Values;
-  /** A document's values as they will be once it is chosen, defaults included. */
-  valuesFor: (id: string) => Values;
+  /** Every answer the user has given, by field id, for any document. */
+  answers: Values;
+  /** The fields that stop the download, named as the chat names them. */
+  missing: string[];
   today: string;
   /** Called when the user picks a document from the list. */
   onChoose: (id: string) => void;
@@ -45,14 +46,12 @@ const SHOWN_MISSING = 3;
 
 /** Kept mounted while hidden, so the conversation survives switching to the form. */
 export function DocumentChat(props: Props) {
-  const { ref, documents, spec, values, valuesFor, today, onChoose, onAssistantChoose, onUpdates, onAsking, onUseForm, hidden } = props;
+  const { ref, documents, spec, answers, missing, today, onChoose, onAssistantChoose, onUpdates, onAsking, onUseForm, hidden } = props;
   const [entries, setEntries] = useState<Entry[]>([GREETING]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ChatError | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  // Worked out from the document itself, so a field the assistant missed still shows.
-  const missing = spec ? missingFields(spec, values).map((field) => fieldName(spec, field)) : [];
 
   useImperativeHandle(ref, () => ({
     remindMissing() {
@@ -74,15 +73,16 @@ export function DocumentChat(props: Props) {
     if (log && entries.length > 1) log.scrollTop = log.scrollHeight;
   }, [entries, sending, failure]);
 
-  /** `documentId` and `basedOn` are passed when the user has just picked a document. */
-  async function send(history: Entry[], documentId = spec?.id ?? null, basedOn = values) {
+  /** `documentId` is passed when the user has just picked a document. */
+  async function send(history: Entry[], documentId = spec?.id ?? null) {
+    const basedOn = answers;
     setSending(true);
     setFailure(null);
     try {
       const turn = await sendChat({
         messages: history.map(({ role, content }) => ({ role, content })),
         document: documentId,
-        values: basedOn,
+        answers: basedOn,
         today,
       });
       const drafted = documents.find((d) => d.id === (turn.document ?? documentId));
@@ -124,8 +124,7 @@ export function DocumentChat(props: Props) {
 
   function choose(choice: DocumentSpec) {
     onChoose(choice.id);
-    // The chosen document is not rendered yet, so work out the values it will show.
-    void send(say(chooseMessage(choice.name)), choice.id, valuesFor(choice.id));
+    void send(say(chooseMessage(choice.name)), choice.id);
   }
 
   function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {

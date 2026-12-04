@@ -33,11 +33,14 @@ export class ChatError extends Error {
   }
 }
 
-/** Sends the conversation and the current document, and returns the assistant's turn. */
+/**
+ * Sends the conversation, the chosen document and every answer the user has given
+ * (for any document), and returns the assistant's turn.
+ */
 export async function sendChat(request: {
   messages: ChatMessage[];
   document: string | null;
-  values: Values;
+  answers: Values;
   today: string;
 }): Promise<ChatTurn> {
   let response: Response;

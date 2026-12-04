@@ -1,9 +1,9 @@
-import type { DocumentSpec, FieldSpec, Values } from "./types";
+import { DEFAULT_TODAY, type DocumentSpec, type FieldSpec, type Values } from "./types";
 
-/** Each field's default, with today as the effective date. */
+/** Each field's default, with `DEFAULT_TODAY` as today's date. */
 export function initialValues(document: DocumentSpec, today: string): Values {
   return Object.fromEntries(
-    document.fields.map((field) => [field.id, field.id === "effectiveDate" ? today : field.default]),
+    document.fields.map((field) => [field.id, field.default === DEFAULT_TODAY ? today : field.default]),
   );
 }
 
@@ -17,12 +17,12 @@ export function documentValues(document: DocumentSpec, today: string, answers: V
 }
 
 /** Returns the number of years, or null unless it is a whole number from 1 to 99. */
-export function parseYears(value: string): number | null {
+function parseYears(value: string): number | null {
   return /^[1-9]\d?$/.test(value.trim()) ? Number(value) : null;
 }
 
 /** Formats an ISO date such as 2026-12-02, or returns "" if it is not a real date. */
-export function formatDate(iso: string): string {
+function formatDate(iso: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return "";
   return date.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
@@ -58,7 +58,7 @@ export function validate(document: DocumentSpec, values: Values): Record<string,
 
 /** How the chat names a field, saying whose it is for party fields: "Customer notice address". */
 export function fieldName(document: DocumentSpec, field: FieldSpec): string {
-  return field.party ? `${document.parties[field.party.number - 1]} ${field.label.toLowerCase()}` : field.label;
+  return field.party ? `${document.parties[field.party - 1]} ${field.label.toLowerCase()}` : field.label;
 }
 
 /** The fields that stop the document being downloaded, in document order. */

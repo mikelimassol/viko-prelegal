@@ -43,8 +43,7 @@ def post_chat(request: ChatRequest) -> ChatResponse:
     """Answer the user's latest message about the document they are drafting.
 
     Args:
-        request: Conversation, chosen document, current field values and the user's
-            local date.
+        request: Conversation, chosen document, the user's answers and local date.
 
     Returns:
         The assistant's reply, the document the user chose if it changed, and the
@@ -63,7 +62,7 @@ def post_chat(request: ChatRequest) -> ChatResponse:
                 for message in request.messages
             ],
             document=documents()[request.document] if request.document else None,
-            values=request.values,
+            answers=request.answers,
             today=request.today,
         )
     except ChatUnavailableError as error:
@@ -78,9 +77,7 @@ def post_chat(request: ChatRequest) -> ChatResponse:
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The AI assistant could not answer. Try again.",
         ) from error
-    return ChatResponse(
-        reply=result.reply,
-        document=result.document,
-        updates=result.updates,
-        asking=result.asking,
+    return ChatResponse.model_validate(
+        obj=result,
+        from_attributes=True,
     )

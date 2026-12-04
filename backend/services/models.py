@@ -26,6 +26,22 @@ FieldKind = Literal["text", "multiline", "date", "term"]
 # Party fields (party1Name, party2Address, ...) are generated for every document.
 PARTY_FIELD_PREFIX = "party"
 
+# A field default that stands for the user's local date.
+DEFAULT_TODAY = "today"
+
+
+class PartyFieldDefinition(BaseModel):
+    """A detail every document asks for each party, such as the signer's name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attribute: str
+    label: str
+    # Says whose detail it is through "{role}", for example "the Customer (party 2)".
+    description: str
+    required: bool
+    hint: str | None = None
+
 
 class FieldDefinition(BaseModel):
     """A field as documents.json defines it, shared by every document that uses it."""
@@ -62,6 +78,7 @@ class Catalog(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    partyFields: list[PartyFieldDefinition]
     fields: dict[str, FieldDefinition]
     documents: list[DocumentDefinition]
 

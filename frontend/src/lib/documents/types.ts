@@ -2,11 +2,15 @@
 export type FieldKind = "text" | "multiline" | "date" | "term";
 
 /** A field as documents.json defines it, shared by every document that uses it. */
+/** A field default that stands for the user's local date. */
+export const DEFAULT_TODAY = "today";
+
 export type FieldDefinition = {
   label: string;
   kind: FieldKind;
   description: string;
   hint?: string;
+  /** The starting value; `DEFAULT_TODAY` for the user's local date. */
   default?: string;
   /** For a term: what "open" means, such as "In perpetuity". */
   openLabel?: string;
@@ -25,8 +29,19 @@ export type DocumentDefinition = {
   labels?: Record<string, string>;
 };
 
+/** A detail every document asks for each party, such as the signer's name. */
+export type PartyFieldDefinition = {
+  attribute: string;
+  label: string;
+  /** For the assistant; "{role}" stands for the party. */
+  description: string;
+  hint?: string;
+  required: boolean;
+};
+
 /** The whole of documents.json. */
 export type Catalog = {
+  partyFields: PartyFieldDefinition[];
   fields: Record<string, FieldDefinition>;
   documents: DocumentDefinition[];
 };
@@ -41,8 +56,8 @@ export type FieldSpec = {
   default: string;
   openLabel?: string;
   empty?: string;
-  /** Set for the fields shown in the signature table rather than as key terms. */
-  party?: { number: 1 | 2; row: string };
+  /** The party, for the fields shown in the signature table rather than as key terms. */
+  party?: 1 | 2;
 };
 
 export type DocumentSpec = {

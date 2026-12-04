@@ -1,7 +1,6 @@
 import { displayValue } from "./fields";
 import type { Clause, DocumentSpec, DocumentView, Fill, FieldSpec, Values } from "./types";
 
-const PARTY_ROWS = ["Signature", "Print Name", "Title", "Company", "Notice Address", "Date"];
 const NOT_SPECIFIED = "Not specified.";
 
 /**
@@ -14,19 +13,20 @@ export function buildDocument(document: DocumentSpec, clauses: Clause[], values:
     .filter((field) => !field.party)
     .map((field) => ({ label: field.label, hint: field.hint, fill: fill(field, values) }));
 
-  const partyRows = PARTY_ROWS.map((label) => {
-    const row = document.fields.filter((field) => field.party?.row === label);
-    return {
-      label,
-      hint: row[0]?.hint,
-      signature: label === "Signature",
-      // Signature and date rows, and optional details left blank, are completed by hand.
-      cells: [0, 1].map((index) => {
-        const field = row[index];
-        return field && (field.required || values[field.id]?.trim()) ? fill(field, values) : null;
-      }),
-    };
-  });
+  // One row per party detail, between the rows completed by hand when signing.
+  const [party1, party2] = ([1, 2] as const).map((party) => document.fields.filter((field) => field.party === party));
+  const handwritten = (label: string, signature: boolean) => ({ label, signature, cells: [null, null] });
+  const partyRows = [
+    handwritten("Signature", true),
+    ...party1.map((field, index) => ({
+      label: field.label,
+      hint: field.hint,
+      signature: false,
+      // Optional details left blank are completed by hand too.
+      cells: [field, party2[index]].map((cell) => (cell.required || values[cell.id]?.trim() ? fill(cell, values) : null)),
+    })),
+    handwritten("Date", false),
+  ];
 
   return {
     title: document.name,

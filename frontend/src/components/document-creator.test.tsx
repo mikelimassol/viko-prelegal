@@ -10,7 +10,7 @@ vi.mock("./document-pdf", () => ({ renderDocumentPdf }));
 
 const { documents, terms } = loadDocuments();
 
-type Request = { messages: { role: string; content: string }[]; document: string | null; values: Record<string, string> };
+type Request = { messages: { role: string; content: string }[]; document: string | null; answers: Record<string, string> };
 
 let downloads: string[];
 
@@ -98,7 +98,7 @@ test("picking a document from the list opens it and tells the assistant", async 
   expect(screen.queryByRole("list", { name: "Available documents" })).toBeNull();
   expect(requests[0].document).toBe("csa");
   expect(requests[0].messages.at(-1)).toEqual({ role: "user", content: "I'd like to draft a Cloud Service Agreement." });
-  expect(requests[0].values.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(requests[0].answers).toEqual({});
 });
 
 test("opens the document the assistant chooses from a typed request", async () => {
@@ -108,7 +108,7 @@ test("opens the document the assistant chooses from a typed request", async () =
 
   expect(await screen.findByText("A Pilot Agreement fits. What product?")).toBeTruthy();
   expect(requests[0].document).toBeNull();
-  expect(requests[0].values).toEqual({});
+  expect(requests[0].answers).toEqual({});
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Draft a Pilot Agreement");
 });
 
@@ -136,7 +136,7 @@ test("fills the document from the assistant's answer", async () => {
   expect(preview().getByText("Acme Inc")).toBeTruthy();
   expect(preview().getByText("Delaware")).toBeTruthy();
   expect(requests[1].document).toBe("mutual-nda");
-  expect(requests[1].values.party1Company).toBe("");
+  expect(requests[1].answers).toEqual({});
 });
 
 test("carries shared details over when the assistant switches document", async () => {
@@ -156,8 +156,8 @@ test("carries shared details over when the assistant switches document", async (
   await user.type(screen.getByLabelText("Message"), "Widgets{Enter}");
   await screen.findByText("What is the product?");
   expect(requests[2].document).toBe("csa");
-  expect(requests[2].values.party1Company).toBe("Acme Inc");
-  expect(requests[2].values).not.toHaveProperty("purpose");
+  // Every answer goes with each request; the backend takes those its document has.
+  expect(requests[2].answers).toEqual({ party1Company: "Acme Inc", purpose: "Joint product" });
 });
 
 test("keeps a document picked in the form while the assistant was answering", async () => {

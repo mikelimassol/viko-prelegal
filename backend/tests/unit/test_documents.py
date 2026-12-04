@@ -70,6 +70,7 @@ def test_documents_apply_labels_optional_fields_and_defaults() -> None:
 )
 def test_catalog_rejects_bad_documents(document: dict[str, object]) -> None:
     raw = {
+        "partyFields": [],
         "fields": {
             "effectiveDate": {"label": "Date", "kind": "date", "description": "When"},
             "governingLaw": {"label": "Law", "kind": "text", "description": "Law"},
@@ -102,6 +103,38 @@ def test_catalog_rejects_fields_that_clash_with_party_fields() -> None:
     raw["fields"]["party1Name"] = raw["fields"]["effectiveDate"]
     with pytest.raises(ValidationError):
         Catalog.model_validate(obj=raw)
+
+
+def test_catalog_rejects_unknown_party_field_settings() -> None:
+    raw = json.loads(s=CATALOG_PATH.read_text(encoding="utf-8"))
+    raw["partyFields"][0]["requried"] = True
+    with pytest.raises(ValidationError):
+        Catalog.model_validate(obj=raw)
+
+
+def test_valid_minimal_catalog_is_accepted() -> None:
+    Catalog.model_validate(
+        obj={
+            "partyFields": [],
+            "fields": {
+                "effectiveDate": {
+                    "label": "Date",
+                    "kind": "date",
+                    "description": "When",
+                },
+            },
+            "documents": [
+                {
+                    "id": "doc",
+                    "name": "Doc",
+                    "description": "A document",
+                    "template": "doc.md",
+                    "parties": ["A", "B"],
+                    "fields": ["effectiveDate"],
+                },
+            ],
+        },
+    )
 
 
 def test_catalog_rejects_duplicate_ids() -> None:

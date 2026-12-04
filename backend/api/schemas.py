@@ -37,7 +37,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """The conversation so far and the document as the user currently sees it."""
+    """The conversation so far, the chosen document and the user's answers."""
 
     messages: list[ChatMessage] = Field(
         min_length=1,
@@ -46,7 +46,9 @@ class ChatRequest(BaseModel):
     document: str | None = Field(
         description="Id of the document being drafted, or null while choosing one.",
     )
-    values: dict[str, FieldValue]
+    answers: dict[str, FieldValue] = Field(
+        description="Every value the user has given, by field id, for any document.",
+    )
     today: date
 
     @field_validator("messages")
@@ -71,24 +73,20 @@ class ChatRequest(BaseModel):
         return messages
 
     @model_validator(mode="after")
-    def _values_fit_the_document(self) -> Self:
-        """Reject an unknown document, or values for fields it does not have.
+    def _document_and_fields_are_known(self) -> Self:
+        """Reject an unknown document, or answers for fields no document has.
 
         Returns:
             The request unchanged.
 
         Raises:
-            ValueError: If the document id is unknown, or a value is not one of the
-                document's fields (any value, while no document is chosen); FastAPI
-                answers 422.
+            ValueError: If the document id is unknown, or an answer is for a field
+                that no document has; FastAPI answers 422.
         """
-        if self.document is None:
-            known: set[str] = set()
-        elif spec := documents().get(self.document):
-            known = {field.id for field in spec.fields}
-        else:
+        if self.document is not None and self.document not in documents():
             raise ValueError(f"Unknown document {self.document!r}")
-        if unknown := set(self.values) - known:
+        known = {field.id for spec in documents().values() for field in spec.fields}
+        if unknown := set(self.answers) - known:
             raise ValueError(f"Unknown fields {sorted(unknown)}")
         return self
 

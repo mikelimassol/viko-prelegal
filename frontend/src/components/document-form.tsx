@@ -18,7 +18,7 @@ export function DocumentForm(props: Props) {
     { legend: "Key terms", fields: spec.fields.filter((field) => !field.party) },
     ...spec.parties.map((party, index) => ({
       legend: party,
-      fields: spec.fields.filter((field) => field.party?.number === index + 1),
+      fields: spec.fields.filter((field) => field.party === index + 1),
     })),
   ];
   return (
@@ -43,21 +43,20 @@ type FieldProps = Props & { field: FieldSpec };
 
 function Field({ field, values, errors, onChange, onFocus }: FieldProps) {
   const error = errors[field.id];
-  const describedBy = [field.hint && `${field.id}-hint`, error && `${field.id}-error`].filter(Boolean).join(" ");
   const control = {
     id: field.id,
     value: values[field.id] ?? "",
     required: field.required,
     "aria-invalid": Boolean(error),
-    "aria-describedby": describedBy || undefined,
+    "aria-describedby": describedBy(field, error),
     onChange: (event: { target: { value: string } }) => onChange(field.id, event.target.value),
     onFocus: () => onFocus(field.id),
     className: inputClass,
   };
   return (
     <div>
-      <Label field={field} htmlFor={field.id} />
-      {field.hint && <p id={`${field.id}-hint`} className="text-sm text-muted">{field.hint}</p>}
+      <Label field={field} as="label" />
+      <Hint field={field} />
       {field.kind === "multiline" ? (
         <textarea {...control} rows={3} />
       ) : (
@@ -83,11 +82,8 @@ function TermField({ field, values, errors, onChange, onFocus }: FieldProps) {
   });
   return (
     <fieldset>
-      <legend className="font-medium">
-        {field.label}
-        {!field.required && <span className="font-normal text-muted"> (optional)</span>}
-      </legend>
-      {field.hint && <p id={`${field.id}-hint`} className="text-sm text-muted">{field.hint}</p>}
+      <Label field={field} as="legend" />
+      <Hint field={field} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2">
           <input {...radio(true)} />
@@ -101,7 +97,7 @@ function TermField({ field, values, errors, onChange, onFocus }: FieldProps) {
           value={open ? "" : value}
           disabled={open}
           aria-invalid={Boolean(error)}
-          aria-describedby={[field.hint && `${field.id}-hint`, error && `${field.id}-error`].filter(Boolean).join(" ") || undefined}
+          aria-describedby={describedBy(field, error)}
           onChange={(event) => onChange(field.id, event.target.value)}
           onFocus={() => onFocus(field.id)}
           className="w-16 rounded border border-field bg-white px-2 py-1 text-base text-black disabled:opacity-50 aria-invalid:border-error"
@@ -116,13 +112,23 @@ function TermField({ field, values, errors, onChange, onFocus }: FieldProps) {
   );
 }
 
-function Label({ field, htmlFor }: { field: FieldSpec; htmlFor: string }) {
+/** A field's name, as the label of its input or the legend of its group of inputs. */
+function Label({ field, as: Tag }: { field: FieldSpec; as: "label" | "legend" }) {
   return (
-    <label htmlFor={htmlFor} className="font-medium">
+    <Tag htmlFor={Tag === "label" ? field.id : undefined} className="font-medium">
       {field.label}
       {!field.required && <span className="font-normal text-muted"> (optional)</span>}
-    </label>
+    </Tag>
   );
+}
+
+function Hint({ field }: { field: FieldSpec }) {
+  return field.hint ? <p id={`${field.id}-hint`} className="text-sm text-muted">{field.hint}</p> : null;
+}
+
+/** Links an input to its hint and error message. */
+function describedBy(field: FieldSpec, error?: string): string | undefined {
+  return [field.hint && `${field.id}-hint`, error && `${field.id}-error`].filter(Boolean).join(" ") || undefined;
 }
 
 function FieldError({ field, error }: { field: string; error?: string }) {

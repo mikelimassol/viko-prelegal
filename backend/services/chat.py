@@ -21,6 +21,7 @@ from exceptions import (
 )
 from services.documents import documents
 from services.models import (
+    DEFAULT_TODAY,
     MAX_FIELD_LENGTH,
     ChatResult,
     ChatTurn,
@@ -43,7 +44,7 @@ def reply(
     *,
     messages: list[Message],
     document: DocumentSpec | None,
-    values: dict[str, str],
+    answers: dict[str, str],
     today: date,
 ) -> ChatResult:
     """Answer the user's latest message and extract the field values it provides.
@@ -58,7 +59,7 @@ def reply(
     Args:
         messages: Conversation so far, ending with the user's message.
         document: The document being drafted, or None while the user is choosing.
-        values: Field values currently shown in the document, by field id.
+        answers: Every value the user has given, by field id, for any document.
         today: The user's local date, so "today" can become an effective date.
 
     Returns:
@@ -76,7 +77,7 @@ def reply(
     turn = _ask(
         messages=messages,
         document=document,
-        values=values,
+        answers=answers,
         today=today,
     )
     switched_to: str | None = None
@@ -84,15 +85,10 @@ def reply(
     if chosen is not None and (document is None or chosen.id != document.id):
         switched_to = chosen.id
         document = chosen
-        values = carry_over(
-            values=values,
-            document=chosen,
-            today=today,
-        )
         turn = _ask(
             messages=messages,
             document=document,
-            values=values,
+            answers=answers,
             today=today,
         )
     if document is None:
@@ -103,78 +99,97 @@ def reply(
             asking=None,
         )
 
-    updates = _valid_updates(
-        turn=turn,
+    # A turn about a document always follows a schema with updates and asking.
+    assert isinstance(turn, ChatTurnWithUpdates)
+    updates = sanitize(
+        updates=turn.updates.model_dump(),
         document=document,
     )
     expected = _next_required(
         document=document,
-        values={**values, **updates},
+        values=document_values(
+            document=document,
+            answers={**answers, **updates},
+            today=today,
+        ),
     )
-    if expected is not None and _asking(turn=turn) != expected.id:
+    if expected is not None and turn.asking != expected.id:
         # Keep what the first answer extracted; the second may not repeat it.
         turn = _ask(
             messages=messages,
             document=document,
-            values={**values, **updates},
+            answers={**answers, **updates},
             today=today,
             next_field=expected,
         )
-        updates = {
-            **updates,
-            **_valid_updates(
-                turn=turn,
-                document=document,
-            ),
-        }
+        assert isinstance(turn, ChatTurnWithUpdates)
+        updates |= sanitize(
+            updates=turn.updates.model_dump(),
+            document=document,
+        )
     return ChatResult(
         reply=turn.reply.strip(),
         document=switched_to,
         updates=updates,
         asking=_pointed_field(
-            turn=turn,
+            asking=turn.asking,
             document=document,
-            values={**values, **updates},
+            values=document_values(
+                document=document,
+                answers={**answers, **updates},
+                today=today,
+            ),
         ),
     )
 
 
-def _pointed_field(
+def document_values(
     *,
-    turn: ChatTurn,
     document: DocumentSpec,
-    values: dict[str, str],
-) -> str | None:
-    """Decide which field the app points the user to after a reply.
+    answers: dict[str, str],
+    today: date,
+) -> dict[str, str]:
+    """Work out a document's values: the user's answers, else the field defaults.
 
     Args:
-        turn: The model's final answer.
-        document: The document being drafted.
-        values: Its values after this turn's changes.
+        document: The document.
+        answers: Every value the user has given, by field id.
+        today: The user's local date, for fields that default to it.
 
     Returns:
-        The field the reply asks about, if it names one that is still empty. If it
-        names an unknown or filled field, the next missing required field instead.
-        None if the reply asks about nothing, so no field is pointed to that the
-        assistant did not ask about.
+        Each of the document's fields with its value.
     """
-    asking = _asking(turn=turn)
-    if asking is None:
-        return None
-    field_ids = {field.id for field in document.fields}
-    if (
-        asking in field_ids
-        and not values.get(
-            asking,
+    return {
+        field.id: answers.get(
+            field.id,
+            today.isoformat() if field.default == DEFAULT_TODAY else field.default,
+        )
+        for field in document.fields
+    }
+
+
+def _missing(
+    *,
+    document: DocumentSpec,
+    values: dict[str, str],
+) -> list[FieldSpec]:
+    """List the fields without a value, in document order.
+
+    Args:
+        document: The document being drafted.
+        values: Its field values, by field id.
+
+    Returns:
+        The fields whose value is empty or blank.
+    """
+    return [
+        field
+        for field in document.fields
+        if not values.get(
+            field.id,
             "",
         ).strip()
-    ):
-        return asking
-    next_field = _next_required(
-        document=document,
-        values=values,
-    )
-    return next_field.id if next_field else None
+    ]
 
 
 def _next_required(
@@ -191,66 +206,55 @@ def _next_required(
     Returns:
         The field, or None if every required field has a value.
     """
+    missing = _missing(
+        document=document,
+        values=values,
+    )
     return next(
-        (
-            field
-            for field in document.fields
-            if field.required
-            and not values.get(
-                field.id,
-                "",
-            ).strip()
-        ),
+        (field for field in missing if field.required),
         None,
     )
 
 
-def _asking(*, turn: ChatTurn) -> str | None:
-    """Read which field a turn says its reply asks about.
-
-    Args:
-        turn: The model's answer.
-
-    Returns:
-        The field id, or None for a turn without a document or without a question.
-    """
-    return turn.asking if isinstance(turn, ChatTurnWithUpdates) else None
-
-
-def carry_over(
+def _pointed_field(
     *,
-    values: dict[str, str],
+    asking: str | None,
     document: DocumentSpec,
-    today: date,
-) -> dict[str, str]:
-    """Work out a document's values from those of the document the user left.
+    values: dict[str, str],
+) -> str | None:
+    """Decide which field the app points the user to after a reply.
 
     Args:
-        values: Field values of the previous document, by field id.
-        document: The document the user switched to.
-        today: The user's local date, the default effective date.
+        asking: The field the reply says it asks about.
+        document: The document being drafted.
+        values: Its values after this turn's changes.
 
     Returns:
-        The values shared with the previous document, and defaults for the rest.
+        ``asking`` if it is one of the fields still missing. If it names an unknown
+        or filled field, the next missing required field instead. None if the reply
+        asks about nothing, so no field is pointed to that the assistant did not
+        ask about.
     """
-    defaults = {
-        field.id: today.isoformat() if field.id == "effectiveDate" else field.default
-        for field in document.fields
-    }
-    return {
-        field_id: values.get(
-            field_id,
-            default,
-        )
-        for field_id, default in defaults.items()
-    }
+    if asking is None:
+        return None
+    missing = _missing(
+        document=document,
+        values=values,
+    )
+    if asking in {field.id for field in missing}:
+        return asking
+    next_field = _next_required(
+        document=document,
+        values=values,
+    )
+    return next_field.id if next_field else None
 
 
 def _ask(
     *,
     messages: list[Message],
     document: DocumentSpec | None,
-    values: dict[str, str],
+    answers: dict[str, str],
     today: date,
     next_field: FieldSpec | None = None,
 ) -> ChatTurn:
@@ -259,7 +263,7 @@ def _ask(
     Args:
         messages: Conversation so far, ending with the user's message.
         document: The document being drafted, or None while the user is choosing.
-        values: Field values of the document, by field id.
+        answers: Every value the user has given, by field id.
         today: The user's local date.
         next_field: The field the reply must ask about, when the model's first
             answer asked about something else.
@@ -275,7 +279,15 @@ def _ask(
         role="system",
         content=build_system_prompt(
             document=document,
-            values=values,
+            values=(
+                document_values(
+                    document=document,
+                    answers=answers,
+                    today=today,
+                )
+                if document
+                else {}
+            ),
             today=today,
             next_field=next_field,
         ),
@@ -291,28 +303,6 @@ def _ask(
     if not turn.reply.strip():
         raise ChatFailedError("The LLM answer had an empty reply")
     return turn
-
-
-def _valid_updates(
-    *,
-    turn: ChatTurn,
-    document: DocumentSpec | None,
-) -> dict[str, str]:
-    """Take the valid field changes from a turn.
-
-    Args:
-        turn: The model's answer.
-        document: The document the turn was about, or None while choosing.
-
-    Returns:
-        Field id to new value; empty for a turn without a document.
-    """
-    if document is None or not isinstance(turn, ChatTurnWithUpdates):
-        return {}
-    return sanitize(
-        updates=turn.updates.model_dump(),
-        document=document,
-    )
 
 
 def build_system_prompt(
@@ -378,14 +368,10 @@ id and ask your first question about it. Otherwise leave document null.
         ensure_ascii=False,
     )
     required = ", ".join(field.id for field in document.fields if field.required)
-    missing = [
-        field
-        for field in document.fields
-        if not values.get(
-            field.id,
-            "",
-        ).strip()
-    ]
+    missing = _missing(
+        document=document,
+        values=values,
+    )
     next_required = _question_list(
         fields=[field for field in missing if field.required],
     )

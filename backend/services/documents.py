@@ -10,23 +10,10 @@ from services.models import (
     DocumentSpec,
     FieldDefinition,
     FieldSpec,
+    PartyFieldDefinition,
 )
 
 CATALOG_PATH = Path(__file__).resolve().parents[2] / "documents.json"
-
-# Every document has two parties with these fields, after its key terms. The ids
-# (party1Name, party2Address, ...) are shared, so details carry over between documents.
-_PARTY_FIELDS = (
-    ("Name", "Print Name", "Name of the person signing for the {role}.", True),
-    ("Title", "Title", "Job title of the person signing for the {role}.", False),
-    ("Company", "Company", "Company name of the {role}.", False),
-    (
-        "Address",
-        "Notice Address",
-        "Email or postal address for notices to the {role}.",
-        True,
-    ),
-)
 
 
 @cache
@@ -47,6 +34,7 @@ def documents() -> dict[str, DocumentSpec]:
         document.id: _resolve(
             document=document,
             fields=catalog.fields,
+            party_definitions=catalog.partyFields,
         )
         for document in catalog.documents
     }
@@ -56,12 +44,16 @@ def _resolve(
     *,
     document: DocumentDefinition,
     fields: dict[str, FieldDefinition],
+    party_definitions: list[PartyFieldDefinition],
 ) -> DocumentSpec:
     """Combine a document's field references with the shared field definitions.
 
     Args:
         document: The document as the catalog lists it.
         fields: Shared field definitions by id.
+        party_definitions: The details every document asks for each party. Their ids
+            (party1Name, party2Address, ...) are shared, so they carry over between
+            documents.
 
     Returns:
         The document with its key terms and party fields spelled out.
@@ -82,11 +74,13 @@ def _resolve(
     ]
     party_fields = [
         FieldSpec(
-            id=f"{PARTY_FIELD_PREFIX}{number}{attribute}",
-            label=label,
+            id=f"{PARTY_FIELD_PREFIX}{number}{party_field.attribute}",
+            label=party_field.label,
             kind="text",
-            description=description.format(role=f"{role} (party {number})"),
-            required=required,
+            description=party_field.description.format(
+                role=f"{role} (party {number})",
+            ),
+            required=party_field.required,
             default="",
             role=role,
         )
@@ -94,7 +88,7 @@ def _resolve(
             iterable=document.parties,
             start=1,
         )
-        for attribute, label, description, required in _PARTY_FIELDS
+        for party_field in party_definitions
     ]
     return DocumentSpec(
         id=document.id,

@@ -10,6 +10,7 @@ from fastapi import (
     HTTPException,
     status,
 )
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from api import router as api_router
@@ -55,6 +56,9 @@ def create_app(
 ) -> FastAPI:
     """Create the app. Schema migrations run before this, in the container entrypoint.
 
+    Set ``CORS_ORIGINS`` (comma-separated) to let a frontend dev server on another
+    origin call the API. Docker leaves it unset: the frontend is served same-origin.
+
     Args:
         frontend_export: Directory containing the static frontend export.
         database_url: SQLAlchemy URL of the application database. Defaults to the
@@ -73,6 +77,14 @@ def create_app(
     app.state.engine = create_db_engine(
         database_url=database_url or environ["DATABASE_URL"]
     )
+
+    if cors_origins := environ.get("CORS_ORIGINS"):
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins.split(","),
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     # Order matters: API routers, then the /api catch-all, then the frontend mount.
     # Include new routers above the catch-all so it never shadows them.

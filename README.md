@@ -3,12 +3,12 @@
 Prelegal drafts legal agreements from the templates in [`templates/`](templates). A FastAPI
 backend serves the API and a statically exported Next.js frontend, backed by PostgreSQL.
 
-> **Status:** V1 foundation. Sign-in is a placeholder that accepts any email and password,
-> and the platform offers the Mutual NDA creator.
+> **Status:** Sign-in is a placeholder that accepts any email and password. The platform
+> drafts a Mutual NDA through an AI chat (OpenAI, needs `OPENAI_API_KEY`) or a form.
 
 ## Run with Docker
 
-Copy `.env.example` to `.env` and set the PostgreSQL credentials, then:
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and the PostgreSQL credentials, then:
 
 | | Start | Stop |
 | --- | --- | --- |
@@ -37,6 +37,10 @@ Frontend (`frontend/`):
 | `npm test` | Run the tests |
 | `npm run lint` | Run ESLint |
 | `npm run build` | Export static files to `out/` |
+
+To use `npm run dev` (port 3000) against the running app, set
+`CORS_ORIGINS=http://localhost:3000` in `.env`, restart the app, and start the dev server with
+`NEXT_PUBLIC_API_BASE=http://localhost:8000 npm run dev`.
 
 The NDA wording is read from `templates/` when the frontend is built, so build from a full
 checkout of this repository.

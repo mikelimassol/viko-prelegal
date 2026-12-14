@@ -12,7 +12,7 @@ from exceptions import (
     ChatUnavailableError,
 )
 from services import chat
-from services.documents import documents
+from services.catalog import documents
 from services.models import (
     MAX_FIELD_LENGTH,
     ChatResult,

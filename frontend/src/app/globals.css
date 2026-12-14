@@ -6,14 +6,18 @@
 }
 
 @theme {
-  --color-desk: #24503f;
-  --color-desk-dark: #183a2d;
-  --color-form: #f1f5f3;
-  --color-field: #93a39b;
-  --color-muted: #51605a;
+  /* App surfaces and text, tuned to the brand navy. */
+  --color-canvas: #f4f6f9;
+  --color-line: #cfd6e0;
+  --color-ink: #14243b;
+  /* Secondary text: the brand gray is too light for small text on white (AA). */
+  --color-muted: #5b6677;
+  /* Where the document page sits, and how filled and missing values read on it. */
+  --color-desk: #e3e9f1;
   --color-pen: #1d3fb8;
-  --color-highlighter: #ffe66b;
+  --color-highlighter: #fbe3a0;
   --color-error: #b3201b;
+  --color-success: #1d7a4c;
 
   /* Brand palette (CLAUDE.md) */
   --color-brand-yellow: #ecad0a;
@@ -21,6 +25,9 @@
   --color-brand-purple: #753991;
   --color-brand-navy: #032147;
   --color-brand-gray: #888888;
+  /* Hover shades of the button colours. */
+  --color-brand-purple-dark: #5f2d77;
+  --color-brand-blue-dark: #1a86b8;
 }
 
 :root {
@@ -28,12 +35,12 @@
 }
 
 body {
-  background: var(--color-form);
-  color: #10201a;
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-pen);
-  outline-offset: 1px;
+  outline: 3px solid var(--color-brand-blue);
+  outline-offset: 2px;
 }

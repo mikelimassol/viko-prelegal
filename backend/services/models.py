@@ -1,5 +1,9 @@
-"""Data models for the drafting chat: document definitions, LLM output and results."""
+"""Service models: document definitions, chat turns and results, accounts and drafts."""
 
+from datetime import (
+    date,
+    datetime,
+)
 from typing import (
     Annotated,
     Any,
@@ -261,3 +265,71 @@ class ChatResult(BaseModel):
     asking: str | None = Field(
         description="The field the reply asks about, so the app can point to it.",
     )
+
+
+class Account(BaseModel):
+    """A signed-in user, as services hand them to the API.
+
+    Attributes:
+        id: The user's id.
+        name: Display name.
+        email: Sign-in address, in lowercase.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    name: str
+    email: str
+
+
+class SignedIn(BaseModel):
+    """The result of signing up or in: the account and its new session token.
+
+    Attributes:
+        account: The signed-in user.
+        token: The session token for the cookie. Only its hash is stored.
+    """
+
+    account: Account
+    token: str
+
+
+class DocumentOverview(BaseModel):
+    """A saved draft as the document list shows it.
+
+    Attributes:
+        id: The draft's id.
+        document_type: Id of the document in documents.json.
+        title: The document's name, followed by the parties' names once known.
+        filled: How many required fields have a value.
+        required: How many required fields the document has.
+        updated_at: When the draft last changed.
+    """
+
+    id: int
+    document_type: str
+    title: str
+    filled: int
+    required: int
+    updated_at: datetime
+
+
+class Draft(BaseModel):
+    """A saved draft with everything needed to reopen it.
+
+    Attributes:
+        id: The draft's id.
+        document_type: Id of the document in documents.json.
+        answers: Every value the user has given, by field id, for any document.
+        messages: The chat as the app shows it.
+        created_on: The user's local date when the draft started.
+        updated_at: When the draft last changed.
+    """
+
+    id: int
+    document_type: str
+    answers: dict[str, str]
+    messages: list[dict[str, Any]]
+    created_on: date
+    updated_at: datetime

@@ -13,22 +13,29 @@ from repositories.user import (
     get_user_by_email,
 )
 
+TABLES = {"users", "sessions", "documents"}
 
-def test_upgrade_creates_users_and_downgrade_removes_it(
+
+def test_upgrade_creates_the_tables_and_downgrade_removes_them(
     alembic_config: Config,
     engine: Engine,
 ) -> None:
-    assert "users" in inspect(subject=engine).get_table_names()
+    assert TABLES <= set(inspect(subject=engine).get_table_names())
+    command.downgrade(
+        config=alembic_config,
+        revision="-1",
+    )
+    assert set(inspect(subject=engine).get_table_names()) & TABLES == {"users"}
     command.downgrade(
         config=alembic_config,
         revision="base",
     )
-    assert "users" not in inspect(subject=engine).get_table_names()
+    assert not set(inspect(subject=engine).get_table_names()) & TABLES
     command.upgrade(
         config=alembic_config,
         revision="head",
     )
-    assert "users" in inspect(subject=engine).get_table_names()
+    assert TABLES <= set(inspect(subject=engine).get_table_names())
 
 
 def test_models_match_the_migrated_schema(

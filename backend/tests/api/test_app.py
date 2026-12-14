@@ -139,3 +139,21 @@ def test_every_api_name_is_camel_case(app: FastAPI) -> None:
             string=name.rsplit(".", maxsplit=1)[1],
         )
     }
+
+
+def test_cors_refuses_any_origin_with_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+    frontend_export: Path,
+) -> None:
+    monkeypatch.setenv(
+        name="CORS_ORIGINS",
+        value="*",
+    )
+    with pytest.raises(
+        expected_exception=ValueError,
+        match="not '\\*'",
+    ):
+        create_app(
+            frontend_export=frontend_export,
+            database_url=UNUSED_DATABASE_URL,
+        )

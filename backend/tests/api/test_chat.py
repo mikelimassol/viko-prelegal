@@ -4,17 +4,21 @@ import re
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from exceptions import ChatFailedError
 from services import chat
 from services.models import Message
+from services.rate_limit import SlidingWindowLimiter
 from tests.helpers import (
     NDA,
     blank_values,
     turn_json,
 )
+
+pytestmark = pytest.mark.usefixtures("signed_in")
 
 
 def _body(**overrides: Any) -> dict[str, Any]:
@@ -227,3 +231,29 @@ def test_chat_llm_failure_returns_502(
     assert response.json() == {
         "detail": "The AI assistant could not answer. Try again.",
     }
+
+
+def test_chat_is_rate_limited_per_user(
+    app: FastAPI,
+    client: TestClient,
+    llm: list[str],
+) -> None:
+    app.state.chat_limiter = SlidingWindowLimiter(
+        limit=1,
+        window=60,
+    )
+    assert (
+        client.post(
+            url="/api/chat",
+            json=_body(),
+        ).status_code
+        == 200
+    )
+    calls = len(llm)
+    response = client.post(
+        url="/api/chat",
+        json=_body(),
+    )
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+    assert len(llm) == calls

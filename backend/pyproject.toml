@@ -12,6 +12,7 @@ dependencies = [
     "uvicorn>=0.55.0",
     "litellm>=1.112.1",
     "python-dotenv>=1.2.4",
+    "pwdlib[argon2]>=0.4.2",
 ]
 
 [dependency-groups]

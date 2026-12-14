@@ -1,6 +1,15 @@
+import { ApiError, api } from "../api";
 import type { Values } from "./types";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+/** A message as the chat shows it and saves it, with what the app knows about it. */
+export type ChatEntry = ChatMessage & {
+  /** For an assistant reply: the fields it filled in, as the chat names them. */
+  filled?: string[];
+  /** For a download reminder written by the app, not the assistant. */
+  reminder?: boolean;
+};
 
 /**
  * `document` is set when the assistant chose or switched the document in this turn;
@@ -19,9 +28,6 @@ export const GREETING: ChatMessage = {
 export function chooseMessage(name: string): string {
   return `I'd like to draft a ${name}.`;
 }
-
-/** Empty in the exported build, which FastAPI serves from the same origin as the API. */
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
 export class ChatError extends Error {
   /** True when the assistant is not set up, so retrying will not help. */
@@ -43,25 +49,15 @@ export async function sendChat(request: {
   answers: Values;
   today: string;
 }): Promise<ChatTurn> {
-  let response: Response;
   try {
-    response = await fetch(`${API_BASE}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
-  } catch {
-    throw new ChatError("The assistant could not be reached. Check your connection and try again.");
-  }
-
-  if (!response.ok) {
-    // 502 and 503 carry a message written for the user; other errors do not.
-    const body = [502, 503].includes(response.status) ? await response.json().catch(() => null) : null;
+    return await api<ChatTurn>("/api/chat", { method: "POST", json: request });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    // These carry a message written for the user; other errors do not.
+    const explained = [0, 429, 502, 503].includes(error.status);
     throw new ChatError(
-      typeof body?.detail === "string" ? body.detail : "The assistant could not answer. Try again.",
-      response.status === 503,
+      explained ? error.message : "The assistant could not answer. Try again.",
+      error.status === 503,
     );
   }
-
-  return response.json();
 }

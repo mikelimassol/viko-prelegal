@@ -19,7 +19,7 @@ from exceptions import (
     ChatFailedError,
     ChatUnavailableError,
 )
-from services.documents import documents
+from services.catalog import documents
 from services.models import (
     DEFAULT_TODAY,
     MAX_FIELD_LENGTH,

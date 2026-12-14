@@ -15,9 +15,18 @@ from fastapi.staticfiles import StaticFiles
 
 from api import router as api_router
 from repositories.database import create_db_engine
-from services.documents import documents
+from services.catalog import documents
+from services.rate_limit import SlidingWindowLimiter
 
 FRONTEND_EXPORT = Path(__file__).resolve().parent.parent / "frontend" / "out"
+
+# Chat messages per user per minute. One message can make up to three LLM calls.
+CHAT_LIMIT = 20
+# Failed sign-ins per email, and sign-ups per client address, per minute.
+AUTH_LIMIT = 10
+# Sign-in attempts per client address per minute, so one client cannot try a password
+# against many emails.
+ADDRESS_LIMIT = 30
 
 
 async def _api_not_found(path: str = "") -> None:
@@ -68,8 +77,12 @@ def create_app(
     Returns:
         The configured FastAPI application.
 
+    Set ``COOKIE_SECURE=true`` when a proxy ends TLS in front of the app, so the
+    session cookie is only sent over HTTPS.
+
     Raises:
         KeyError: If no database URL is given and ``DATABASE_URL`` is not set.
+        ValueError: If ``CORS_ORIGINS`` contains "*".
         OSError: If the document catalog cannot be read.
         pydantic.ValidationError: If the document catalog is invalid.
     """
@@ -82,11 +95,31 @@ def create_app(
     app.state.engine = create_db_engine(
         database_url=database_url or environ["DATABASE_URL"]
     )
+    app.state.chat_limiter = SlidingWindowLimiter(
+        limit=CHAT_LIMIT,
+        window=60,
+    )
+    app.state.auth_limiter = SlidingWindowLimiter(
+        limit=AUTH_LIMIT,
+        window=60,
+    )
+    app.state.address_limiter = SlidingWindowLimiter(
+        limit=ADDRESS_LIMIT,
+        window=60,
+    )
+    app.state.cookie_secure = environ.get("COOKIE_SECURE", "").lower() == "true"
 
     if cors_origins := environ.get("CORS_ORIGINS"):
+        origins = [origin.strip() for origin in cors_origins.split(sep=",")]
+        if "*" in origins:
+            # Credentials are allowed, so "*" would let any site use a signed-in
+            # user's session.
+            raise ValueError("CORS_ORIGINS must list origins, not '*'")
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=[origin.strip() for origin in cors_origins.split(sep=",")],
+            allow_origins=origins,
+            # The dev server sends the session cookie with its API calls.
+            allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
         )
